@@ -2259,7 +2259,7 @@
   <div class="ctl-row">
     <button class="switch-btn" id="autoBtn" type="button" role="switch" aria-checked="false">
       <span class="sw-track"><span class="sw-knob"></span></span>
-      <span class="sw-label">自動切替<small>発走3分前</small></span>
+      <span class="sw-label">自動切替<small>発走1分前</small></span>
       <span class="sw-state" id="autoState">OFF</span>
     </button>
     <a class="official-link" id="officialLink" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener" aria-label="公式 地方競馬ライブ" title="公式 地方競馬ライブ（全場）">公式ライブ</a>
@@ -3191,14 +3191,14 @@ function updateHero(now) {
   return next;
 }
 
-/* ---- auto switch（発走3分前） ---- */
+/* ---- auto switch（発走1分前） ---- */
 function checkAutoSwitch(now) {
   if (!autoSwitch || !DATA) return;
   const cands = RACES.filter(r => {
     if (fired.has(favKey(r.id))) return false;
     const tr = TRACKS[r.track] || {};
     if (!tr.video_id) return false;
-    return now.total >= r.ts - 180 && now.total < r.ts + 120;
+    return now.total >= r.ts - 60 && now.total < r.ts + 120;
   });
   if (!cands.length) return;
   cands.sort((a, b) => (a.ts - b.ts));
@@ -3207,7 +3207,7 @@ function checkAutoSwitch(now) {
   saveFired();
   if (currentTrack !== chosen.track || currentSub) {
     setSource(chosen.track, null, { autoplay: true, expand: true });
-    showToast("発走3分前 → " + chosen.track + chosen.r + "R「" + chosen.name + "」の映像に切り替えました");
+    showToast("発走1分前 → " + chosen.track + chosen.r + "R「" + chosen.name + "」の映像に切り替えました");
   } else {
     showToast("まもなく " + chosen.track + chosen.r + "R「" + chosen.name + "」発走！");
   }
@@ -4969,7 +4969,7 @@ document.getElementById("autoBtn").addEventListener("click", () => {
   try { localStorage.setItem(ST_AUTO, autoSwitch ? "1" : "0"); } catch (e) {}
   updateAutoUI();
   if (autoSwitch) {
-    showToast("自動切替をONにしました。各レース発走3分前にその場の映像へ切り替わります");
+    showToast("自動切替をONにしました。各レース発走1分前にその場の映像へ切り替わります");
     checkAutoSwitch(nowJst());
   } else {
     showToast("自動切替をOFFにしました");
