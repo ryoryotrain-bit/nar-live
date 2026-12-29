@@ -1892,7 +1892,7 @@
   .bb-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
   .bb-title { font-size: 12.5px; font-weight: 900; }
   .bb-close {
-    min-height: 36px; padding: 0 10px; border-radius: 8px;
+    min-height: 40px; padding: 0 12px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--surface); color: var(--muted);
     font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
   }
@@ -1907,7 +1907,48 @@
   .bb-type .rec { color: var(--star); font-size: 10px; margin-right: 2px; }
   .bb-type.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 900; }
   .bb-type:active { transform: scale(0.97); }
-  .bb-pad { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .bb-step-label {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+    margin-top: 8px; font-size: 10.5px; font-weight: 900; color: var(--muted);
+  }
+  .bb-stepno {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 17px; height: 17px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); color: #fff; font-size: 10px; font-weight: 900; line-height: 1;
+  }
+  @media (prefers-color-scheme: dark) { .bb-stepno { color: #06211e; } }
+  .bb-style-block[hidden] { display: none; }
+  .bb-styles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .bb-style {
+    min-height: 40px; padding: 0 12px; border-radius: 9px;
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .bb-style.on { border-color: var(--bet); background: var(--bet-soft); color: var(--bet-text); font-weight: 900; }
+  .bb-style:active { transform: scale(0.97); }
+  .bb-pick-label { margin-top: 8px; font-size: 10.5px; font-weight: 800; color: var(--muted); }
+  .bb-pad { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .bb-pad[hidden], .bb-waku-wrap[hidden] { display: none; }
+  .bb-waku-wrap { margin-top: 5px; }
+  .bb-wpad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .bb-waku {
+    position: relative; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 10px;
+    border: 2px solid rgba(0, 0, 0, 0.22);
+    font-family: inherit; font-size: 14px; font-weight: 900; line-height: 1;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  }
+  .bb-waku.w1 { background: #ffffff; color: #111; border-color: #9aa3af; }
+  .bb-waku.w2 { background: #111111; color: #fff; }
+  .bb-waku.w3 { background: #d32f2f; color: #fff; }
+  .bb-waku.w4 { background: #1565c0; color: #fff; }
+  .bb-waku.w5 { background: #f9a825; color: #111; }
+  .bb-waku.w6 { background: #2e7d32; color: #fff; }
+  .bb-waku.w7 { background: #ef6c00; color: #fff; }
+  .bb-waku.w8 { background: #ec407a; color: #fff; }
+  .bb-waku .ck { display: none; font-size: 13px; }
+  .bb-waku.on { box-shadow: 0 0 0 3px var(--accent); }
+  .bb-waku.on .ck { display: inline; }
+  .bb-waku:active { transform: scale(0.96); }
   .bb-pad-btn {
     width: 44px; height: 44px; border-radius: 10px;
     border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
@@ -1930,6 +1971,11 @@
     font-size: 12px; font-weight: 900; line-height: 1;
   }
   .bb-sel .cnt { font-size: 10.5px; font-weight: 800; color: var(--muted); margin-left: 1px; }
+  .bb-sel .sb.waku { font-size: 11px; padding: 0 5px; }
+  .bb-sel .sb.axis { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .bb-sel .sb.axis { color: #06211e; } }
+  .bb-sel .axis-tag { font-size: 10px; font-weight: 900; color: var(--accent); }
+  .bb-sel .arr { font-size: 10px; font-weight: 800; color: var(--muted); }
   .bb-mini {
     flex-shrink: 0; min-height: 42px; padding: 0 10px; border-radius: 9px;
     border: 1px solid var(--border); background: var(--surface); color: var(--text);
@@ -2412,21 +2458,43 @@ let ipToken = 0;               // 非同期描画の古い結果を捨てるト�
 let ipLoadingRace = null;      // 読み込み中のレースID
 
 /* ---- 買い目保存システム ---- */
-const BET_TYPES = [
-  { key: "wide_box",     label: "ワイドBOX", rec: true, min: 2, fixed: 0, how: "nC2" },
-  { key: "win",          label: "単勝",                min: 1, fixed: 0, how: "n" },
-  { key: "place",        label: "複勝",                min: 1, fixed: 0, how: "n" },
-  { key: "quinella_box", label: "馬連BOX",             min: 2, fixed: 0, how: "nC2" },
-  { key: "quinella",     label: "馬連",                min: 2, fixed: 2, how: "one" },
-  { key: "wide",         label: "ワイド",              min: 2, fixed: 2, how: "one" },
-  { key: "trio_box",     label: "3連複BOX",            min: 3, fixed: 0, how: "nC3" },
-  { key: "trifecta",     label: "3連単",               min: 3, fixed: 3, how: "one" },
-  { key: "memo",         label: "自由メモ",            min: 0, fixed: 0, how: "manual" }
+// 2段目の「買い方（方式）」
+const BET_STYLES = [
+  { key: "normal",  label: "通常" },
+  { key: "box",     label: "BOX" },
+  { key: "nagashi", label: "軸1頭流し" }
 ];
+// 1段目の券種。family: horse=馬番 / waku=枠番(1〜8枠) / memo=自由メモ
+// combo: 組み合わせ計算の種類（C2=nC2 / P2=nP2 / C3=nC3 / P3=nP3）
+const BET_BASES = [
+  { key: "win",      label: "単勝",     family: "horse", modes: ["normal"],                   min: 1, fixed: 0, ordered: false, combo: ""   },
+  { key: "place",    label: "複勝",     family: "horse", modes: ["normal"],                   min: 1, fixed: 0, ordered: false, combo: ""   },
+  { key: "wakuren",  label: "枠連",     family: "waku",  modes: ["normal", "box", "nagashi"], min: 2, fixed: 2, ordered: false, combo: "C2" },
+  { key: "wakutan",  label: "枠単",     family: "waku",  modes: ["normal", "box", "nagashi"], min: 2, fixed: 2, ordered: true,  combo: "P2" },
+  { key: "quinella", label: "馬連",     family: "horse", modes: ["normal", "box", "nagashi"], min: 2, fixed: 2, ordered: false, combo: "C2" },
+  { key: "exacta",   label: "馬単",     family: "horse", modes: ["normal", "box", "nagashi"], min: 2, fixed: 2, ordered: true,  combo: "P2" },
+  { key: "wide",     label: "ワイド",   family: "horse", modes: ["normal", "box", "nagashi"], min: 2, fixed: 2, ordered: false, combo: "C2", rec: true },
+  { key: "trio",     label: "3連複",    family: "horse", modes: ["normal", "box", "nagashi"], min: 3, fixed: 3, ordered: false, combo: "C3" },
+  { key: "trifecta", label: "3連単",    family: "horse", modes: ["normal", "box", "nagashi"], min: 3, fixed: 3, ordered: true,  combo: "P3" },
+  { key: "memo",     label: "自由メモ", family: "memo",  modes: ["normal"],                   min: 0, fixed: 0, ordered: false, combo: ""   }
+];
+// 旧バージョン（narlive_bets_v1 の type: wide_box 等）との互換マップ: 旧 type → { type, mode }
+const BET_LEGACY_MAP = {
+  wide_box:     { type: "wide",     mode: "box" },
+  quinella_box: { type: "quinella", mode: "box" },
+  trio_box:     { type: "trio",     mode: "box" },
+  win:          { type: "win",      mode: "normal" },
+  place:        { type: "place",    mode: "normal" },
+  quinella:     { type: "quinella", mode: "normal" },
+  wide:         { type: "wide",     mode: "normal" },
+  trifecta:     { type: "trifecta", mode: "normal" },
+  memo:         { type: "memo",     mode: "normal" }
+};
 let BETS = [];                  // 保存済み買い目の配列（localStorage: narlive_bets_v1）
 let betMode = false;            // 出馬表内「買い目を作る」モード
-let betType = "wide_box";       // 選択中の券種
-let betSel = [];                // 選択中の馬番（タップ順。3連単はこの順が着順）
+let betType = "wide";           // 選択中の券種（1段目）
+let betStyle = "box";           // 選択中の買い方（2段目）: normal / box / nagashi
+let betSel = [];                // 選択中の馬番/枠番（タップ順。軸1頭流しは先頭が軸、着順系はこの順が着順）
 let betUnit = 100;              // 1点金額（100円単位）
 let betMemo = "";               // 買い目メモ
 let betMemoPoints = 1;          // 自由メモの点数
@@ -2452,6 +2520,15 @@ function nowJst() {
   const m = Number(parts.find(p => p.type === "minute").value);
   const s = Number(parts.find(p => p.type === "second").value);
   return { h, m, s, total: h * 3600 + m * 60 + s };
+}
+// 発走後5分まではそのレースを「現在レース（発走直後・観戦中）」として保持する（+5分キープ）
+const RACE_KEEP_SEC = 300;
+function raceIsDone(r, now) { return now.total >= r.ts + RACE_KEEP_SEC; }
+function raceIsRunning(r, now) { return now.total >= r.ts && now.total < r.ts + RACE_KEEP_SEC; }
+function raceLiveLabel(r, now) {
+  const el = Math.max(0, now.total - r.ts);
+  if (el < 60) return "発走中";
+  return "発走後" + Math.floor(el / 60) + "分";
 }
 function colorOf(track) {
   const t = TRACKS[track];
@@ -2655,7 +2732,7 @@ function applyData(json, initial) {
   // current track
   const stored = localStorage.getItem(ST_TRACK);
   const now = nowJst();
-  const nextRace = RACES.find(r => r.ts >= now.total - 60);
+  const nextRace = RACES.find(r => !raceIsDone(r, now));
   if (initial || !currentTrack || !TRACK_ORDER.includes(currentTrack)) {
     if (stored && TRACK_ORDER.includes(stored)) currentTrack = stored;
     else if (nextRace) currentTrack = nextRace.track;
@@ -2845,7 +2922,8 @@ function trackRacesOf(track) {
 }
 function trackNextRace(track, now) {
   const n = now || nowJst();
-  return trackRacesOf(track).find(r => r.ts >= n.total - 120) || null;
+  // 発走後5分まではそのレースを「現在レース」として返し続ける
+  return trackRacesOf(track).find(r => !raceIsDone(r, n)) || null;
 }
 function resetSelectionForTrack(track) {
   const tn = trackNextRace(track);
@@ -2876,11 +2954,11 @@ function updateTopSubline(now) {
       const h = Math.floor(diff / 3600), m = Math.ceil((diff % 3600) / 60);
       cd = "あと" + h + "時間" + (m ? m + "分" : "");
     }
-  } else if (diff >= -120) cd = "発走！";
+  } else if (!raceIsDone(race, n)) cd = raceLiveLabel(race, n); // 発走〜+5分: 発走中／発走後N分
   else cd = "発走済み";
   el.innerHTML = '<b>' + esc(race.r + "R " + (race.time || "")) + '</b> ' + esc(race.name || "") + ' <span class="cd">・' + esc(cd) + '</span>';
   const nb = document.getElementById("ipNextBadge");
-  if (nb) { const tn = trackNextRace(currentTrack, n); nb.hidden = !(tn && race.id === tn.id); }
+  if (nb) { const tn = trackNextRace(currentTrack, n); nb.hidden = !(tn && race.id === tn.id) || raceIsRunning(race, n); }
 }
 function renderRaceChips(now) {
   const el = document.getElementById("raceChips");
@@ -2892,7 +2970,7 @@ function renderRaceChips(now) {
   const next = trackNextRace(currentTrack, n);
   el.innerHTML = races.map(r => {
     let cls = "rchip";
-    if (r.ts < n.total - 120) cls += " past";
+    if (raceIsDone(r, n)) cls += " past";   // 発走+5分を過ぎてから取り消し線
     if (next && r.id === next.id) cls += " next";
     if (r.r === selectedR) cls += " sel";
     const nb = betCountFor(DATA.date, currentTrack, r.r);
@@ -2979,7 +3057,7 @@ function renderList(now, nextId) {
   const list = document.getElementById("raceList");
   if (!DATA) return;
   const filtered = RACES.filter(r => {
-    if (onlyUpcoming && r.ts < now.total - 120) return false;
+    if (onlyUpcoming && raceIsDone(r, now)) return false;   // 発走+5分以内は残す
     if (onlyStar && !favs.has(favKey(r.id))) return false;
     return true;
   });
@@ -3008,8 +3086,8 @@ function renderList(now, nextId) {
     const ti = TRACKS[r.track] || {};
     const col = colorOf(r.track);
     const diff = r.ts - now.total;
-    const isPast = diff < -120;
-    const isSoon = diff >= -60 && diff <= 180;
+    const isPast = raceIsDone(r, now);
+    const isSoon = !isPast && diff <= 180;
     const isNext = r.id === nextId;
     const isCur = r.track === currentTrack;
     const isFav = favs.has(favKey(r.id));
@@ -3022,7 +3100,7 @@ function renderList(now, nextId) {
 
     let statusText;
     if (isPast) statusText = "発走済";
-    else if (diff <= 0) statusText = "発走！";
+    else if (diff <= 0) statusText = raceLiveLabel(r, now);   // 発走〜+5分: 発走中／発走後N分
     else if (diff <= 300) statusText = "あと" + Math.max(1, Math.ceil(diff / 60)) + "分";
     else if (diff < 3600) statusText = Math.ceil(diff / 60) + "分後";
     else statusText = Math.floor(diff / 3600) + "時間後";
@@ -3073,7 +3151,7 @@ function updateHero(now) {
     return null;
   }
 
-  const next = RACES.find(r => r.ts >= now.total - 60);
+  const next = RACES.find(r => !raceIsDone(r, now));   // 発走+5分まではそのレースを維持
   if (!next) {
     hero.className = "hero";
     label.textContent = "本日の全" + RACES.length + "レース終了";
@@ -3091,10 +3169,12 @@ function updateHero(now) {
     return null;
   }
   const diff = next.ts - now.total;
-  const urgent = diff <= 180;
+  const running = diff <= 0; // 発走〜+5分（raceIsDone でないので観戦中）
+  const urgent = running || diff <= 180;
   hero.className = urgent ? "hero urgent" : "hero";
-  label.textContent = diff <= 0 ? "いま発走！" : (urgent ? "まもなく発走（3分以内）" : "次に発走するレース");
-  if (diff <= 0) cd.textContent = "LIVE";
+  if (running) label.textContent = "発走中（観戦中）";
+  else label.textContent = urgent ? "まもなく発走（3分以内）" : "次に発走するレース";
+  if (running) cd.textContent = raceLiveLabel(next, now);   // 発走中／発走後N分（赤）
   else {
     const m = Math.floor(diff / 60), s = diff % 60;
     cd.textContent = "あと " + m + ":" + pad(s);
@@ -3159,7 +3239,7 @@ function tick() {
   // 自動追従: 選択レースが発走済みになったらその場の次のレースへ
   if (selAuto && currentTrack && selectedR != null) {
     const sel = RACES.find(r => r.track === currentTrack && r.r === selectedR);
-    if (sel && sel.ts < now.total - 120) {
+    if (sel && raceIsDone(sel, now)) {
       const tn = trackNextRace(currentTrack, now);
       const list = trackRacesOf(currentTrack);
       const nr = tn ? tn.r : (list.length ? list[list.length - 1].r : selectedR);
@@ -3395,7 +3475,8 @@ function closeL3() {
 
 function horseCardHtml(h) {
   const isProv = !!h.prov;
-  const betSelNow = betMode && betSel.indexOf(Number(h.num)) >= 0;
+  const betWakuNow = betMode && isWakuType(betType);
+  const betSelNow = betMode && !betWakuNow && betSel.indexOf(Number(h.num)) >= 0;
   const noIdx = h.idx == null;
   const topIdx = !!h.top_idx && !isProv;
   const topFol = !!h.top_follow && !isProv;
@@ -3428,7 +3509,7 @@ function horseCardHtml(h) {
 
   return '<article class="hc' + (topIdx ? " topidx" : "") + (betSelNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
     '<div class="hc-top">' +
-      (betMode ? '<button class="hc-pick' + (betSelNow ? " on" : "") + '" type="button" data-bet-pick="' + esc(h.num) + '" aria-pressed="' + betSelNow + '" aria-label="' + esc(h.num) + '番を' + (betSelNow ? '選択解除' : '買い目に追加') + '">' + (betSelNow ? "✓" : "") + '</button>' : '') +
+      ((betMode && !betWakuNow) ? '<button class="hc-pick' + (betSelNow ? " on" : "") + '" type="button" data-bet-pick="' + esc(h.num) + '" aria-pressed="' + betSelNow + '" aria-label="' + esc(h.num) + '番を' + (betSelNow ? '選択解除' : '買い目に追加') + '">' + (betSelNow ? "✓" : "") + '</button>' : '') +
       wakuBadge(h.waku, h.num, true) +
       '<div class="hc-main">' +
         '<div class="hc-name">' + esc(h.name || "") +
@@ -3507,13 +3588,14 @@ function compactHorseRowHtml(h) {
   const topFol = !!h.top_follow && !isProv;
   const topL3 = !!h.top_l3 && !isProv;
   const open = ipExpanded === Number(h.num);
-  const selNow = betMode && betSel.indexOf(Number(h.num)) >= 0;
+  const wakuBetNow = betMode && isWakuType(betType);
+  const selNow = betMode && !wakuBetNow && betSel.indexOf(Number(h.num)) >= 0;
   const idxCls = "c-idx" + (topIdx ? " top" : "") + (isProv ? " prov" : "");
   const idxTxt = noIdx ? "—" : ((isProv ? '<span class="idx-prov">仮</span>' : '') + fmt1(h.idx));
   const sx = (h.sex || "") + (h.age != null ? h.age : "");
   return '<div class="ct-item' + (open ? " open" : "") + (selNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
     '<button class="ct-row" type="button" data-horse-num="' + esc(h.num) + '"' + (betMode ? ' aria-pressed="' + selNow + '"' : ' aria-expanded="' + open + '"') + '>' +
-      '<span class="c-waku">' + (betMode ? '<span class="c-pick" aria-hidden="true">' + (selNow ? "✓" : "") + '</span>' : wakuBoxHtml(h.waku)) + '</span>' +
+      '<span class="c-waku">' + ((betMode && !wakuBetNow) ? '<span class="c-pick" aria-hidden="true">' + (selNow ? "✓" : "") + '</span>' : wakuBoxHtml(h.waku)) + '</span>' +
       '<span class="c-num">' + esc(h.num) + '</span>' +
       '<span class="c-name"><span class="nm">' + esc(h.name || "") + '</span><span class="sx">' + esc(sx) + '</span></span>' +
       '<span class="c-jk"><span class="jk">' + esc(h.jockey || "—") + '</span><span class="kg">' + (h.kg != null ? fmt1(h.kg) + 'kg' : '—') + '</span></span>' +
@@ -3616,7 +3698,7 @@ function renderInline() {
   if (race.kind && race.kind !== "普通") metas.push(race.kind);
   metaEl.textContent = metas.join(" ・ ");
   const tn = trackNextRace(currentTrack, now);
-  badgeEl.hidden = !(tn && tn.id === race.id);
+  badgeEl.hidden = !(tn && tn.id === race.id) || raceIsRunning(race, now);
 
   const rc = rcOf(currentTrack, race.r);
   if (!rc) {
@@ -3665,11 +3747,13 @@ function renderInline() {
     content.innerHTML = '<div class="ip-cards">' + horses.map(h => horseCardHtml(h)).join("") + '</div>';
   } else {
     content.innerHTML = '<div class="ct-hint' + (betMode ? ' bet' : '') + '">' +
-        (betMode ? '買い目モード：<b>馬番タップで選択</b>（緑＝選択中）／もう一度タップで解除'
+        (betMode ? (isWakuType(betType)
+          ? '買い目モード：<b>枠番はビルダーの枠ボタン（1〜8枠）で選択</b>'
+          : '買い目モード：<b>馬番タップで選択</b>（緑＝選択中）／もう一度タップで解除')
                  : '行タップで詳細 ／ <span class="rt">赤＝総合・追走・L3のトップ</span>') + '</div>' +
       '<div class="ct' + (betMode ? ' bet-mode' : '') + '" role="table" aria-label="' + esc(currentTrack + race.r + "R のL3指数出馬表") + '">' +
         '<div class="ct-head" role="row">' +
-          '<span class="c-waku">' + (betMode ? '選択' : '枠') + '</span><span class="c-num">馬番</span><span class="c-name">馬名</span><span class="c-jk">騎手</span><span class="c-idx">総合</span><span class="c-fol">追走</span><span class="c-l3">L3</span>' +
+          '<span class="c-waku">' + ((betMode && !isWakuType(betType)) ? '選択' : '枠') + '</span><span class="c-num">馬番</span><span class="c-name">馬名</span><span class="c-jk">騎手</span><span class="c-idx">総合</span><span class="c-fol">追走</span><span class="c-l3">L3</span>' +
         '</div>' +
         horses.map(h => compactHorseRowHtml(h)).join("") +
       '</div>';
@@ -3752,8 +3836,33 @@ function fmtYen(n) {
   const v = Math.round(Number(n) || 0);
   return v.toLocaleString("ja-JP");
 }
-function betTypeDef(key) {
-  return BET_TYPES.find(t => t.key === key) || BET_TYPES[0];
+function nC2(n) { return n * (n - 1) / 2; }
+function nP2(n) { return n * (n - 1); }
+function nC3(n) { return n * (n - 1) * (n - 2) / 6; }
+function nP3(n) { return n * (n - 1) * (n - 2); }
+function betBaseDef(key) {
+  return BET_BASES.find(b => b.key === key) || BET_BASES[BET_BASES.length - 1];
+}
+function betBaseAllowed(base, mode) {
+  return base.modes.indexOf(mode) >= 0;
+}
+function betStyleLabel(key) {
+  const s = BET_STYLES.find(x => x.key === key);
+  return s ? s.label : key;
+}
+function betLabelFor(base, mode) {
+  if (base.key === "memo") return base.label;
+  if (mode === "box") return base.label + "BOX";
+  if (mode === "nagashi") return base.label + " 軸1頭流し";
+  return base.label;
+}
+function betDescOf(b) {
+  const base = betBaseDef(b && b.type);
+  const mode = (b && b.mode && betBaseAllowed(base, b.mode)) ? b.mode : base.modes[0];
+  return { base: base, mode: mode, label: betLabelFor(base, mode) };
+}
+function isWakuType(key) {
+  return betBaseDef(key).family === "waku";
 }
 function betCountFor(date, track, r) {
   let n = 0;
@@ -3787,15 +3896,33 @@ function sanitizePayout(v) {
   if (n > 99999999) n = 99999999;
   return n;
 }
-function calcBet(typeKey, horseCount, memoPoints) {
-  const t = betTypeDef(typeKey);
-  if (typeKey === "memo") return { points: sanitizePoints(memoPoints), ok: true };
-  if (t.fixed) return { points: horseCount === t.fixed ? 1 : 0, ok: horseCount === t.fixed };
-  if (horseCount < t.min) return { points: 0, ok: false };
-  if (t.how === "n") return { points: horseCount, ok: true };
-  if (t.how === "nC2") return { points: horseCount * (horseCount - 1) / 2, ok: true };
-  if (t.how === "nC3") return { points: horseCount * (horseCount - 1) * (horseCount - 2) / 6, ok: true };
-  return { points: 0, ok: false };
+function calcBetSpec(typeKey, styleKey, selCount, memoPoints) {
+  const base = betBaseDef(typeKey);
+  if (base.key === "memo") return { points: sanitizePoints(memoPoints), ok: true, base: base, mode: "normal" };
+  const mode = (styleKey && betBaseAllowed(base, styleKey)) ? styleKey : base.modes[0];
+  const n = Math.max(0, Math.floor(Number(selCount) || 0));
+  if (base.key === "win" || base.key === "place") {
+    return { points: n, ok: n >= 1, base: base, mode: mode };
+  }
+  if (mode === "normal") {
+    return { points: n === base.fixed ? 1 : 0, ok: n === base.fixed, base: base, mode: mode };
+  }
+  if (mode === "box") {
+    if (n < base.fixed) return { points: 0, ok: false, base: base, mode: mode };
+    let pts = 0;
+    if (base.combo === "C2") pts = nC2(n);
+    else if (base.combo === "P2") pts = nP2(n);
+    else if (base.combo === "C3") pts = nC3(n);
+    else if (base.combo === "P3") pts = nP3(n);
+    return { points: pts, ok: pts > 0, base: base, mode: mode };
+  }
+  // 軸1頭流し（先頭選択＝軸、残り＝相手）
+  const m = n - 1;
+  let pts = 0;
+  if (base.combo === "C2" || base.combo === "P2") pts = m >= 1 ? m : 0;
+  else if (base.combo === "C3") pts = m >= 2 ? nC2(m) : 0;   // 軸1頭＋相手m頭から2頭 → mC2
+  else if (base.combo === "P3") pts = m >= 2 ? nP2(m) : 0;   // 1着固定（軸）→ 2・3着を相手m頭から並べる mP2
+  return { points: pts, ok: pts > 0, base: base, mode: mode };
 }
 function currentRaceObj() {
   if (!DATA || !currentTrack || selectedR == null) return null;
@@ -3814,10 +3941,22 @@ function currentHorseNums() {
   return out;
 }
 function betNumsText(b) {
+  const d = betDescOf(b);
   const nums = Array.isArray(b.nums) ? b.nums : [];
   if (!nums.length) return "馬番なし";
-  if (b.type === "trifecta") return nums.map(circledNum).join("→");
-  return nums.slice().sort((a, x) => a - x).map(circledNum).join("");
+  const waku = d.base.family === "waku";
+  const fmt = function (n) { return waku ? ("枠" + n) : circledNum(n); };
+  const asc = function (arr) { return arr.slice().sort(function (a, x) { return a - x; }); };
+  if (d.mode === "box") {
+    return asc(nums).map(fmt).join(waku ? "・" : "");
+  }
+  if (d.mode === "nagashi") {
+    const rest = asc(nums.slice(1));
+    return "軸" + fmt(nums[0]) + "／相手" + (rest.length ? rest.map(fmt).join(waku ? "・" : "") : "—");
+  }
+  if (d.base.ordered) return nums.map(fmt).join("→");
+  if (waku) return asc(nums).map(fmt).join("・");
+  return asc(nums).map(fmt).join("");
 }
 function jstHm(iso) {
   const d = new Date(iso);
@@ -3840,14 +3979,28 @@ function sanitizeBet(raw) {
   const track = typeof raw.track === "string" && raw.track ? raw.track.slice(0, 20) : null;
   const r = Math.floor(Number(raw.r));
   if (!date || !track || !(r >= 1 && r <= 30)) return null;
-  const type = BET_TYPES.some(t => t.key === raw.type) ? raw.type : "memo";
-  const nums = Array.isArray(raw.nums)
-    ? raw.nums.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 30).slice(0, 30)
+  let rawType = typeof raw.type === "string" ? raw.type : "";
+  let rawMode = typeof raw.mode === "string" ? raw.mode : "";
+  if (!rawMode && BET_LEGACY_MAP[rawType]) {
+    rawMode = BET_LEGACY_MAP[rawType].mode;
+    rawType = BET_LEGACY_MAP[rawType].type;
+  }
+  let base = BET_BASES.find(b => b.key === rawType);
+  if (!base) { base = betBaseDef("memo"); rawMode = "normal"; }
+  const mode = betBaseAllowed(base, rawMode) ? rawMode : base.modes[0];
+  let nums = Array.isArray(raw.nums)
+    ? raw.nums.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 30)
     : [];
+  if (base.family === "waku") nums = nums.filter(n => n >= 1 && n <= 8);
+  nums = nums.slice(0, 30);
+  let axis = null;
+  if (mode === "nagashi" && nums.length) {
+    const ax = Math.floor(Number(raw.axis));
+    axis = (ax >= 1 && nums.indexOf(ax) >= 0) ? ax : nums[0];
+  }
   const points = Math.max(0, Math.floor(Number(raw.points) || 0));
   const unit = clampUnit(raw.unit);
   const total = Number.isFinite(Number(raw.total)) ? Math.max(0, Math.floor(Number(raw.total))) : points * unit;
-  const tdef = BET_TYPES.find(t => t.key === type);
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 80) : genBetId(),
     date: date,
@@ -3856,8 +4009,10 @@ function sanitizeBet(raw) {
     raceName: String(raw.raceName || "").slice(0, 60),
     raceTime: String(raw.raceTime || "").slice(0, 10),
     createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
-    type: type,
-    typeLabel: (tdef ? tdef.label : String(raw.typeLabel || type)).slice(0, 30),
+    type: base.key,
+    mode: mode,
+    axis: axis,
+    typeLabel: betLabelFor(base, mode).slice(0, 30),
     nums: nums,
     points: points,
     unit: unit,
@@ -3948,19 +4103,32 @@ function syncBetUI() {
 function buildBetBar(nums, usePad, builtKey) {
   const bar = document.getElementById("ipBetBar");
   if (!bar) return;
-  const typeHtml = BET_TYPES.map(t =>
+  const baseNow = betBaseDef(betType);
+  const typeHtml = BET_BASES.map(t =>
     '<button type="button" class="bb-type' + (betType === t.key ? " on" : "") + '" data-bet-type="' + t.key + '" aria-pressed="' + (betType === t.key) + '">' +
       (t.rec ? '<span class="rec">★</span>' : '') + esc(t.label) + '</button>'
   ).join("");
-  const padHtml = usePad
-    ? '<div class="bb-pad" role="group" aria-label="馬番">' + nums.map(n =>
+  const styleHtml = BET_STYLES.map(s =>
+    '<button type="button" class="bb-style' + (betStyle === s.key ? " on" : "") + '" data-bet-style="' + s.key + '" aria-pressed="' + (betStyle === s.key) + '">' + esc(s.label) + '</button>'
+  ).join("");
+  const horsePadHtml = usePad
+    ? '<div class="bb-pad" id="bbPadHorse" role="group" aria-label="馬番">' + nums.map(n =>
         '<button type="button" class="bb-pad-btn" data-bb-pad="' + n + '" aria-pressed="false">' + n + '</button>').join("") + '</div>'
     : "";
+  const wakuPadHtml = '<div class="bb-waku-wrap" id="bbWakuWrap" hidden><div class="bb-wpad" role="group" aria-label="枠番（1〜8枠）">' +
+    [1, 2, 3, 4, 5, 6, 7, 8].map(w =>
+      '<button type="button" class="bb-waku w' + w + '" data-bb-waku="' + w + '" aria-pressed="false" aria-label="枠' + w + 'を選択">' +
+        '<span>' + w + '枠</span><span class="ck" aria-hidden="true">✓</span></button>').join("") + '</div></div>';
   bar.innerHTML =
     '<div class="bb-head"><span class="bb-title">🎫 買い目を作る</span><button type="button" class="bb-close" data-bb-close>閉じる</button></div>' +
-    '<div class="bb-label">券種<span class="bb-rec">★＝おすすめ（ワイドBOXは5頭選ぶと自動10点）</span></div>' +
+    '<div class="bb-step-label"><span class="bb-stepno">1</span>券種<span class="bb-rec">★おすすめ：ワイド＋BOX（5頭選ぶと10点）</span></div>' +
     '<div class="bb-types" role="group" aria-label="券種">' + typeHtml + '</div>' +
-    (usePad ? '<div class="bb-label" style="display:block;margin-top:6px">馬番をタップして選択</div>' + padHtml : '') +
+    '<div class="bb-style-block" id="bbStyleBlock"' + (baseNow.modes.length > 1 ? "" : " hidden") + '>' +
+      '<div class="bb-step-label"><span class="bb-stepno">2</span>買い方（方式）</div>' +
+      '<div class="bb-styles" role="group" aria-label="買い方">' + styleHtml + '</div>' +
+    '</div>' +
+    '<div class="bb-pick-label" id="bbPickLabel">馬番をタップして選択</div>' +
+    horsePadHtml + wakuPadHtml +
     '<div class="bb-selrow"><div class="bb-sel" id="bbSel"></div><button type="button" class="bb-mini" id="bbClearSel">選択クリア</button></div>' +
     '<div class="bb-row"><span class="bb-label">1点金額（100円単位）</span><div class="bb-stepper">' +
       '<button type="button" class="bb-step" id="bbMinus" aria-label="100円減らす">−</button>' +
@@ -3982,23 +4150,67 @@ function syncBetBar() {
   if (!betMode) return;
   const selEl = document.getElementById("bbSel");
   if (!selEl) return;
-  const t = betTypeDef(betType);
+  const base = betBaseDef(betType);
+  const mode = betBaseAllowed(base, betStyle) ? betStyle : base.modes[0];
+  const waku = base.family === "waku";
   const n = betSel.length;
+  const unitWord = waku ? "枠" : "頭";
+
   document.querySelectorAll("#ipBetBar [data-bet-type]").forEach(b => {
     const on = b.getAttribute("data-bet-type") === betType;
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  const styleBlock = document.getElementById("bbStyleBlock");
+  if (styleBlock) styleBlock.hidden = base.modes.length <= 1;
+  document.querySelectorAll("#ipBetBar [data-bet-style]").forEach(b => {
+    const on = b.getAttribute("data-bet-style") === mode;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  const horsePad = document.getElementById("bbPadHorse");
+  if (horsePad) horsePad.hidden = waku;
+  const wakuWrap = document.getElementById("bbWakuWrap");
+  if (wakuWrap) wakuWrap.hidden = !waku;
+  const pickLabel = document.getElementById("bbPickLabel");
+  if (pickLabel) {
+    pickLabel.textContent = waku
+      ? "枠番をタップして選択（1〜8枠）"
+      : (base.key === "memo" ? "馬番をタップして選択（任意）" : "馬番をタップして選択");
+  }
   document.querySelectorAll("#ipBetBar [data-bb-pad]").forEach(b => {
     const on = betSel.indexOf(Number(b.getAttribute("data-bb-pad"))) >= 0;
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  document.querySelectorAll("#ipBetBar [data-bb-waku]").forEach(b => {
+    const on = betSel.indexOf(Number(b.getAttribute("data-bb-waku"))) >= 0;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  const fmtChip = function (x, extraCls) {
+    const txt = waku ? ("枠" + x) : circledNum(x);
+    return '<span class="sb' + (waku ? " waku" : "") + (extraCls ? " " + extraCls : "") + '">' + txt + '</span>';
+  };
   if (!n) {
-    selEl.innerHTML = '<span class="none">馬番をタップして選択（0頭）</span>';
+    selEl.innerHTML = '<span class="none">' + (waku ? "枠番をタップして選択（0枠）" : "馬番をタップして選択（0頭）") + '</span>';
+  } else if (mode === "nagashi") {
+    const rest = betSel.slice(1).sort(function (a, x) { return a - x; });
+    selEl.innerHTML = '<span class="axis-tag">軸</span>' + fmtChip(betSel[0], "axis") +
+      '<span class="arr">／相手</span>' + (rest.length ? rest.map(function (x) { return fmtChip(x, ""); }).join("") : '<span class="none">未選択</span>') +
+      '<span class="cnt">' + n + unitWord + '</span>';
+  } else if (mode === "box") {
+    const arr = betSel.slice().sort(function (a, x) { return a - x; });
+    selEl.innerHTML = arr.map(function (x) { return fmtChip(x, ""); }).join("") + '<span class="cnt">' + n + unitWord + '</span>';
+  } else if (base.ordered) {
+    selEl.innerHTML = betSel.map(function (x) { return fmtChip(x, ""); }).join('<span class="arr">→</span>') + '<span class="cnt">' + n + unitWord + '</span>';
   } else {
-    selEl.innerHTML = betSel.map(x => '<span class="sb">' + circledNum(x) + '</span>').join("") + '<span class="cnt">' + n + '頭</span>';
+    const arr = betSel.slice().sort(function (a, x) { return a - x; });
+    selEl.innerHTML = arr.map(function (x) { return fmtChip(x, ""); }).join("") + '<span class="cnt">' + n + unitWord + '</span>';
   }
+
   const ptsRow = document.getElementById("bbPtsRow");
   if (ptsRow) ptsRow.hidden = betType !== "memo";
   const unitInp = document.getElementById("bbUnit");
@@ -4006,29 +4218,46 @@ function syncBetBar() {
   const ptsInp = document.getElementById("bbPts");
   if (ptsInp && document.activeElement !== ptsInp) ptsInp.value = betMemoPoints;
 
-  const calc = calcBet(betType, n, betMemoPoints);
+  const calc = calcBetSpec(betType, mode, n, betMemoPoints);
   const unit = betUnit;
   let ok = calc.ok;
   let note = "";
-  if (betType === "memo") {
+  const axisTxt = n ? (waku ? ("枠" + betSel[0]) : circledNum(betSel[0])) : "";
+  if (base.key === "memo") {
     ok = ok && (betMemo.trim().length > 0 || n > 0);
     note = ok ? "自由メモ：メモ＋点数で保存（馬番は任意）" : "メモを入力するか馬番を選んでください";
-  } else if (t.fixed) {
-    if (n === t.fixed) {
-      note = betType === "trifecta"
-        ? "3連単：タップした順番がそのまま着順（1着→2着→3着）"
-        : t.label + "：" + t.fixed + "頭選択で1点";
+  } else if (base.key === "win" || base.key === "place") {
+    if (ok) note = base.label + "：" + n + "頭選択 → " + n + "点（1頭につき1点）";
+    else note = "1頭以上選んでください（" + base.label + "）";
+  } else if (mode === "normal") {
+    if (ok) {
+      if (base.ordered) note = base.label + "：タップした順番が着順（" + (base.fixed === 3 ? "1着→2着→3着" : "1着→2着") + "）で1点";
+      else note = base.label + "：" + base.fixed + unitWord + "選択で1点（通常）";
     } else {
-      note = "あと" + Math.max(0, t.fixed - n) + "頭選んでください（" + t.label + "は" + t.fixed + "頭）";
+      note = "あと" + Math.max(0, base.fixed - n) + unitWord + "選んでください（" + base.label + "「通常」は" + base.fixed + unitWord + "）";
     }
-  } else if (n < t.min) {
-    note = (t.min - n) + "頭以上選んでください（" + t.label + "）";
-  } else if (t.how === "nC2") {
-    note = t.label + "：" + n + "頭BOX → " + n + "C2 = " + calc.points + "点";
-  } else if (t.how === "nC3") {
-    note = t.label + "：" + n + "頭BOX → " + n + "C3 = " + calc.points + "点";
+  } else if (mode === "box") {
+    if (n < base.fixed) {
+      note = (base.fixed - n) + unitWord + "以上選んでください（" + betLabelFor(base, "box") + "）";
+    } else {
+      const sym = (base.combo === "C2" || base.combo === "C3") ? "C" : "P";
+      const k = base.combo.charAt(1);
+      note = betLabelFor(base, "box") + "：" + n + unitWord + "BOX → " + n + sym + k + " = " + calc.points + "点";
+    }
   } else {
-    note = t.label + "：" + n + "頭 → " + calc.points + "点";
+    const m = n - 1;
+    const needRest = (base.combo === "C3" || base.combo === "P3") ? 2 : 1;
+    if (n < 1) {
+      note = "最初に選んだ1" + (waku ? "枠" : "頭") + "が「軸」になります（" + betLabelFor(base, "nagashi") + "）";
+    } else if (m < needRest) {
+      note = "あと" + (needRest - m) + unitWord + "選んでください（軸" + axisTxt + "・相手" + m + unitWord + "／" + betLabelFor(base, "nagashi") + "）";
+    } else {
+      const fixedTxt = base.ordered ? "（1着固定）" : "";
+      const formula = (base.combo === "C2" || base.combo === "P2")
+        ? (" → " + calc.points + "点")
+        : (" → " + m + (base.combo === "C3" ? "C2" : "P2") + " = " + calc.points + "点");
+      note = betLabelFor(base, "nagashi") + fixedTxt + "：軸" + axisTxt + "・相手" + m + unitWord + formula;
+    }
   }
   const res = document.getElementById("bbResult");
   if (res) {
@@ -4046,8 +4275,12 @@ function syncBetBar() {
   }
   const hint = document.getElementById("bbHint");
   if (hint) {
-    if (betType === "trifecta") hint.textContent = "※3連単は馬番をタップした順に「1着→2着→3着」として保存します。";
+    if (betType === "trifecta" && mode === "nagashi") hint.textContent = "※3連単 軸1頭流しは先頭の1頭が1着固定（軸）、残りの相手から2着・3着を組み合わせます。";
+    else if (betType === "trifecta" && mode === "normal") hint.textContent = "※3連単は馬番をタップした順に「1着→2着→3着」として保存します。";
+    else if (mode === "nagashi") hint.textContent = "※最初に選んだ1" + (waku ? "枠" : "頭") + "が軸、残りが相手です（もう一度タップで解除）。";
+    else if (waku) hint.textContent = "※枠連・枠単は枠番（1〜8枠）で数えます。同じ枠に複数の馬がいても1枠として扱います。";
     else if (betType === "memo") hint.textContent = "※自由メモは点数を自由に入力できます（馬番なしでも保存可）。";
+    else if (base.ordered && mode === "normal") hint.textContent = "※" + base.label + "はタップした順番が着順（1着→" + (base.fixed === 3 ? "2着→3着" : "2着") + "）として保存します。";
     else hint.textContent = "";
   }
 }
@@ -4066,30 +4299,73 @@ function toggleBetMode(force) {
   renderInline();
   if (betMode) scrollToInline();
 }
+function betCurrentLimit() {
+  const base = betBaseDef(betType);
+  if (base.family === "memo" || base.key === "win" || base.key === "place") return 0;
+  if (betStyle === "box" || betStyle === "nagashi") return 0;
+  return base.fixed || 0;
+}
 function toggleBetHorse(num) {
   if (!num) return;
-  const t = betTypeDef(betType);
+  if (isWakuType(betType)) return; // 枠番はビルダーの枠ボタン（1〜8枠）で選択
+  const base = betBaseDef(betType);
   const ix = betSel.indexOf(num);
   if (ix >= 0) {
     betSel.splice(ix, 1);
   } else {
-    if (t.fixed && betSel.length >= t.fixed) {
-      showToast(t.label + "は" + t.fixed + "頭まで選択できます（「選択クリア」でも解除できます）");
+    const limit = betCurrentLimit();
+    if (limit && betSel.length >= limit) {
+      showToast(base.label + "（" + betStyleLabel(betStyle) + "）は" + limit + "頭まで選択できます（「選択クリア」でも解除できます）");
       return;
     }
     betSel.push(num);
   }
   renderInline();
 }
+function toggleBetWaku(waku) {
+  const w = Number(waku);
+  if (!(w >= 1 && w <= 8)) return;
+  const base = betBaseDef(betType);
+  const ix = betSel.indexOf(w);
+  if (ix >= 0) {
+    betSel.splice(ix, 1);
+  } else {
+    const limit = betCurrentLimit();
+    if (limit && betSel.length >= limit) {
+      showToast(base.label + "（" + betStyleLabel(betStyle) + "）は" + limit + "枠まで選択できます（「選択クリア」でも解除できます）");
+      return;
+    }
+    betSel.push(w);
+  }
+  syncBetBar();
+}
 function setBetType(key) {
-  if (!BET_TYPES.some(t => t.key === key) || betType === key) return;
+  const nb = BET_BASES.find(b => b.key === key);
+  if (!nb || betType === key) return;
+  const prev = betBaseDef(betType);
   betType = key;
-  const t = betTypeDef(key);
-  if (t.fixed && betSel.length > t.fixed) {
-    betSel = betSel.slice(betSel.length - t.fixed);
-    showToast(t.label + "は" + t.fixed + "頭なので最後に選んだ" + t.fixed + "頭を残しました");
-    renderInline();
-    return;
+  if (!betBaseAllowed(nb, betStyle)) betStyle = nb.modes[0]; // 単勝・複勝・自由メモは通常固定
+  let changedTable = false;
+  if (prev.family === "waku" || nb.family === "waku") {
+    if (prev.family !== nb.family) betSel = [];
+    changedTable = true;
+  }
+  let trimmed = false;
+  if (betStyle === "normal" && nb.fixed && betSel.length > nb.fixed) {
+    betSel = betSel.slice(0, nb.fixed);
+    trimmed = true;
+    showToast(nb.label + "「通常」は" + nb.fixed + (nb.family === "waku" ? "枠" : "頭") + "なので先頭の" + nb.fixed + "つだけ残しました");
+  }
+  if (changedTable || trimmed) renderInline(); else syncBetBar();
+}
+function setBetStyle(style) {
+  const base = betBaseDef(betType);
+  if (!betBaseAllowed(base, style) || betStyle === style) return;
+  betStyle = style;
+  if (style === "normal" && base.fixed && betSel.length > base.fixed) {
+    betSel = betSel.slice(0, base.fixed);
+    showToast(base.label + "「通常」は" + base.fixed + (base.family === "waku" ? "枠" : "頭") + "なので先頭の" + base.fixed + "つだけ残しました");
+    if (base.family !== "waku") { renderInline(); return; }
   }
   syncBetBar();
 }
@@ -4108,13 +4384,24 @@ function changeMemoPoints(delta) {
 function addBetFromBuilder() {
   const race = currentRaceObj();
   if (!DATA || !race) return;
-  const t = betTypeDef(betType);
-  const calc = calcBet(betType, betSel.length, betMemoPoints);
+  const base = betBaseDef(betType);
+  const mode = betBaseAllowed(base, betStyle) ? betStyle : base.modes[0];
+  const calc = calcBetSpec(betType, mode, betSel.length, betMemoPoints);
   if (!calc.ok) return;
   if (betType === "memo" && !betMemo.trim() && !betSel.length) return;
   const unit = clampUnit(betUnit);
   const total = calc.points * unit;
-  const nums = betType === "trifecta" ? betSel.slice() : betSel.slice().sort((a, b) => a - b);
+  let nums;
+  let axis = null;
+  if (mode === "nagashi") {
+    axis = betSel[0];
+    nums = [betSel[0]].concat(betSel.slice(1).sort((a, b) => a - b));
+  } else if (mode === "normal" && base.ordered) {
+    nums = betSel.slice(); // タップ順が着順
+  } else {
+    nums = betSel.slice().sort((a, b) => a - b);
+  }
+  const label = betLabelFor(base, mode);
   const bet = {
     id: genBetId(),
     date: DATA.date,
@@ -4123,8 +4410,10 @@ function addBetFromBuilder() {
     raceName: race.name || "",
     raceTime: race.time || "",
     createdAt: new Date().toISOString(),
-    type: betType,
-    typeLabel: t.label,
+    type: base.key,
+    mode: mode,
+    axis: axis,
+    typeLabel: label,
     nums: nums,
     points: calc.points,
     unit: unit,
@@ -4142,7 +4431,7 @@ function addBetFromBuilder() {
   betMemoPoints = 1;
   const bar = document.getElementById("ipBetBar");
   if (bar) bar.dataset.builtKey = "";
-  showToast("保存しました：" + currentTrack + race.r + "R " + t.label + " " + calc.points + "点 ¥" + fmtYen(total));
+  showToast("保存しました：" + currentTrack + race.r + "R " + label + " " + calc.points + "点 ¥" + fmtYen(total));
   renderInline();
   refreshBetIndicators();
 }
@@ -4195,11 +4484,19 @@ function fmtTimeMins(t) {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 function betCardHtml(b) {
-  const t = betTypeDef(b.type);
-  const label = b.typeLabel || t.label;
+  const d = betDescOf(b);
+  const label = b.typeLabel || d.label;
   const res = b.result;
-  const isBox = /_box$/.test(b.type);
+  const waku = d.base.family === "waku";
+  const bnums = Array.isArray(b.nums) ? b.nums : [];
   const created = jstHm(b.createdAt);
+  let calcPre = "";
+  if (d.mode === "box" && bnums.length) {
+    calcPre = bnums.length + (waku ? "枠BOX" : "頭BOX") + " ・ ";
+  } else if (d.mode === "nagashi" && bnums.length) {
+    const axTxt = waku ? ("枠" + bnums[0]) : circledNum(bnums[0]);
+    calcPre = (d.base.ordered ? "1着固定・" : "") + "軸" + axTxt + "／相手" + (bnums.length - 1) + (waku ? "枠" : "頭") + " ・ ";
+  }
   return '<article class="bv-bet' + (b.purchased ? " purchased" : "") + (res === "hit" ? " hit" : (res === "miss" ? " miss" : "")) + '" data-bet-id="' + esc(b.id) + '">' +
     '<div class="bv-bet-top">' +
       '<span class="bv-type">' + esc(label) + '</span>' +
@@ -4207,7 +4504,7 @@ function betCardHtml(b) {
       '<span class="bv-created">' + esc(created) + '作成</span>' +
     '</div>' +
     '<div class="bv-calc-line">' +
-      (isBox && b.nums.length ? esc(b.nums.length + "頭BOX ・ ") : "") +
+      esc(calcPre) +
       esc(b.points) + '点 × ¥' + fmtYen(b.unit) + ' = <b>¥' + fmtYen(b.total) + '</b>' +
     '</div>' +
     (b.memo ? '<div class="bv-memo-line">メモ：' + esc(b.memo) + '</div>' : '') +
@@ -4300,11 +4597,15 @@ function renderBetsView() {
 }
 function betCopyText(b) {
   const head = [dateLabelShort(b.date), b.track + " " + b.r + "R", b.raceTime ? b.raceTime + "発走" : "", b.raceName || ""].filter(Boolean).join(" ");
-  const t = betTypeDef(b.type);
-  const isBox = /_box$/.test(b.type);
+  const d = betDescOf(b);
+  const waku = d.base.family === "waku";
+  const bnums = Array.isArray(b.nums) ? b.nums : [];
   const lines = [];
   lines.push("【" + head + "】");
-  lines.push((b.typeLabel || t.label) + " " + betNumsText(b) + (isBox && b.nums.length ? "（" + b.nums.length + "頭BOX）" : ""));
+  let typeLine = (b.typeLabel || d.label) + " " + betNumsText(b);
+  if (d.mode === "box" && bnums.length) typeLine += "（" + bnums.length + (waku ? "枠BOX" : "頭BOX") + "）";
+  else if (d.mode === "nagashi" && d.base.ordered) typeLine += "（1着固定）";
+  lines.push(typeLine);
   lines.push(b.points + "点 × ¥" + fmtYen(b.unit) + " = ¥" + fmtYen(b.total));
   if (b.memo) lines.push("メモ: " + b.memo);
   if (b.result === "hit") lines.push("結果: 的中" + (b.payout ? " 払戻¥" + fmtYen(b.payout) : "") + (b.resultMemo ? " " + b.resultMemo : ""));
@@ -4449,6 +4750,10 @@ document.getElementById("inlinePanel").addEventListener("click", (e) => {
   if (e.target.closest("[data-bb-close]")) { toggleBetMode(false); return; }
   const typeBtn = e.target.closest("[data-bet-type]");
   if (typeBtn) { setBetType(typeBtn.getAttribute("data-bet-type")); return; }
+  const styleBtn = e.target.closest("[data-bet-style]");
+  if (styleBtn) { setBetStyle(styleBtn.getAttribute("data-bet-style")); return; }
+  const wakuBtn = e.target.closest("[data-bb-waku]");
+  if (wakuBtn) { toggleBetWaku(Number(wakuBtn.getAttribute("data-bb-waku"))); return; }
   if (e.target.closest("#bbClearSel")) {
     betSel = [];
     renderInline();
