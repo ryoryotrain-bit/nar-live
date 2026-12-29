@@ -173,6 +173,18 @@
     display: block;
   }
   .player-frame iframe[hidden] { display: none; }
+  /* 笠松: 地方競馬ライブ（simple.keiba-lv-st.jp）を 900x700 で読み込み、
+     映像エリアだけ / ページ全体を transform で 16:9 コンテナに収める（座標は実測値） */
+  .player-frame iframe.ks-frame {
+    inset: auto;
+    left: 0;
+    top: 0;
+    width: 900px;
+    height: 700px;
+    transform-origin: 0 0;
+    transform: scale(var(--ks-scale, 1)) translate(var(--ks-offx, 0px), var(--ks-offy, 0px));
+    background: #000;
+  }
   .empty-video {
     position: absolute;
     inset: 0;
@@ -1497,6 +1509,54 @@
   }
   .tc-subline b { color: var(--text); font-weight: 900; }
   .tc-subline .cd { color: var(--card-red); font-weight: 900; }
+  /* 笠松: 地方競馬ライブ埋め込みの操作バー */
+  .ks-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 0 9px 6px;
+  }
+  .ks-bar[hidden] { display: none; }
+  .ks-link {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 900;
+    text-decoration: none;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .ks-link:active { transform: scale(0.97); opacity: 0.9; }
+  .ks-chip {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .ks-chip:active { opacity: 0.8; }
+  .ks-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .ks-chip[hidden] { display: none; }
 
   /* レース切替チップ */
   .race-chips {
@@ -2235,8 +2295,14 @@
       <button class="tc-collapse" id="collapseBtn" type="button" aria-label="映像を隠す">映像を隠す</button>
     </div>
     <div class="tc-subline" id="tcSubline">読み込み中…</div>
+    <div class="ks-bar" id="ksBar" hidden>
+      <a class="ks-link" id="ksLiveTop" href="https://simple.keiba-lv-st.jp/?track=kasamatsu" target="_blank" rel="noopener noreferrer" aria-label="地方競馬ライブ（笠松）を別で開く">地方競馬ライブ ↗</a>
+      <button class="ks-chip" id="ksModeBtn" type="button" aria-pressed="false" title="地方競馬ライブの表示切り替え">全体表示</button>
+      <button class="ks-chip" id="ksYtBtn" type="button">YouTubeに切替</button>
+    </div>
     <div class="player-frame">
       <iframe id="ytFrame" title="YouTubeライブ" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+      <iframe id="ksFrame" class="ks-frame" title="地方競馬ライブ（笠松）" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
       <div class="empty-video" id="playerEmpty" hidden>
         <div class="ev-title" id="evTitle">この場のYouTube配信は見つかりませんでした</div>
         <div class="ev-sub" id="evSub">公式のライブページから確認できます</div>
@@ -2392,6 +2458,16 @@
    ========================================================================= */
 const OFFICIAL_LIVE_URL = "https://www.keiba.go.jp/live/";
 const SPAT4_URL = "https://www.spat4.jp/keiba/pc";
+/* 笠松: YouTube埋め込みが使えないため地方競馬ライブ（映像専用版）を埋め込む。
+   実測（iframe 幅900 > 860px のデスクトップレイアウト・モバイルUA共通）:
+   iframe 内の映像(video)は x=0, y=104（余白10 + title-box 54 + controller-box 40）, 680x383px。 */
+const KASAMATSU_TRACK = "笠松";
+const KASAMATSU_LIVE_URL = "https://simple.keiba-lv-st.jp/?track=kasamatsu";
+const KS_EMBED_W = 900;   // iframe に読み込むページの幅
+const KS_EMBED_H = 700;   // 縦スクロールが出ない高さ
+const KS_VIDEO_X = 0;     // iframe 内の映像の左上座標
+const KS_VIDEO_Y = 104;
+const KS_VIDEO_W = 680;   // 映像の幅（16:9・高さ383px）
 const DATA_URL = "data/today.json";
 const AUTH_URL = "data/auth.json";
 
@@ -2423,6 +2499,9 @@ let TRACK_LAST_R = {};     // name -> max r
 let currentTrack = null;
 let currentSub = null;
 let currentVideoId = null;
+let currentSrcKey = null;      // 表示中の映像ソース（"ks"=笠松の地方競馬ライブ埋め込み / "yt:<id>" / "empty"）
+let ksYt = false;              // 笠松メインを YouTube 埋め込みで表示（フォールバック）
+let ksView = "crop";           // 笠松の埋め込み表示: crop=映像だけ拡大 / full=全体表示
 let autoSwitch = localStorage.getItem(ST_AUTO) === "1";
 let onlyUpcoming = sessionStorage.getItem(ST_UPCOMING) !== "0";
 let onlyStar = localStorage.getItem(ST_STAR_ONLY) === "1";
@@ -2722,7 +2801,7 @@ function applyData(json, initial) {
   if (viewMode === "bets") renderBetsView();
 
   if (!TRACK_ORDER.length) {
-    currentTrack = null; currentSub = null; currentVideoId = null;
+    currentTrack = null; currentSub = null; currentVideoId = null; currentSrcKey = null;
     renderAllEmpty();
     lastListKey = "";
     lastMinKey = -1;
@@ -2779,6 +2858,7 @@ function renderAllEmpty() {
   document.getElementById("tcLiveTag").hidden = true;
   document.getElementById("tcDot").className = "tc-dot off";
   document.getElementById("pbSub").innerHTML = "";
+  document.getElementById("ksBar").hidden = true;
   document.getElementById("tcSubline").textContent = "本日の地方競馬（NAR）開催はありません";
   selectedR = null;
   document.getElementById("ipTitle").textContent = "出馬表";
@@ -2842,10 +2922,50 @@ function renderFootNote() {
 }
 
 /* ---- player ---- */
-function showEmptyVideo(title, sub, track) {
+function hideYtFrame() {
   const iframe = document.getElementById("ytFrame");
   iframe.hidden = true;
-  iframe.removeAttribute("src");
+  if (iframe.hasAttribute("src")) iframe.removeAttribute("src");
+}
+function hideKsFrame() {
+  const iframe = document.getElementById("ksFrame");
+  if (!iframe) return;
+  iframe.hidden = true;
+  if (iframe.hasAttribute("src")) iframe.removeAttribute("src");
+}
+function isKsEmbed() {
+  return currentTrack === KASAMATSU_TRACK && !currentSub && !ksYt;
+}
+function showKsFrame() {
+  const iframe = document.getElementById("ksFrame");
+  if (!iframe) return;
+  iframe.hidden = false;
+  hideEmptyVideo();
+  if (iframe.getAttribute("src") !== KASAMATSU_LIVE_URL) iframe.src = KASAMATSU_LIVE_URL;
+  layoutKasamatsuFrame();
+}
+/* 笠松: simple.keiba-lv-st.jp の iframe（900x700 で読み込み）から
+   映像エリア（x=0, y=104, 680x383）だけを 16:9 コンテナにピッタリ収める。
+   ksView==="full" はページ全体（ロゴ・画質切替・映像）をコンテナ幅に合わせて縮小表示。 */
+function layoutKasamatsuFrame() {
+  const iframe = document.getElementById("ksFrame");
+  if (!iframe || iframe.hidden) return;
+  const box = iframe.parentElement;   // .player-frame（16:9）
+  const w = box ? box.clientWidth : 0;
+  if (!w) return;
+  if (ksView === "full") {
+    iframe.style.setProperty("--ks-scale", String(w / KS_EMBED_W));
+    iframe.style.setProperty("--ks-offx", "0px");
+    iframe.style.setProperty("--ks-offy", "0px");
+  } else {
+    iframe.style.setProperty("--ks-scale", String(w / KS_VIDEO_W));
+    iframe.style.setProperty("--ks-offx", (-KS_VIDEO_X) + "px");
+    iframe.style.setProperty("--ks-offy", (-KS_VIDEO_Y) + "px");
+  }
+}
+function showEmptyVideo(title, sub, track) {
+  hideYtFrame();
+  hideKsFrame();
   const box = document.getElementById("playerEmpty");
   box.hidden = false;
   document.getElementById("evTitle").textContent = title;
@@ -2873,14 +2993,23 @@ function setSource(track, subId, opts) {
     vid = t.video_id || null;
   }
   const prevTrack = currentTrack;
+  if (prevTrack !== track) { ksYt = false; ksView = "crop"; }   // 他の場から戻ったら既定の埋め込み（拡大）に戻す
   const same = currentTrack === track && (currentSub || null) === (subId || null);
   currentTrack = track;
   currentSub = subId || null;
+  const ksEmbed = track === KASAMATSU_TRACK && !currentSub && !ksYt;
+  const srcKey = ksEmbed ? "ks" : (vid ? "yt:" + vid : "empty");
 
-  if (!same || opts.force || currentVideoId !== vid) {
+  if (!same || opts.force || currentSrcKey !== srcKey) {
     const prevVid = currentVideoId;
+    currentSrcKey = srcKey;
     currentVideoId = vid;
-    if (vid) {
+    if (ksEmbed) {
+      // 笠松のメイン映像: 地方競馬ライブ（simple.keiba-lv-st.jp）を埋め込み表示
+      hideYtFrame();
+      showKsFrame();
+    } else if (vid) {
+      hideKsFrame();
       if (prevVid !== vid || opts.force || opts.autoplay) {
         const url = "https://www.youtube.com/embed/" + vid + "?playsinline=1&rel=0&hl=ja" + (opts.autoplay ? "&autoplay=1" : "");
         const iframe = document.getElementById("ytFrame");
@@ -2890,6 +3019,7 @@ function setSource(track, subId, opts) {
       }
     } else {
       // 動画なし（配信未検出 or 終了）
+      hideKsFrame();
       if (t.ended && t.video_id) {
         // 終了していてもアーカイブは残っている
         const url = "https://www.youtube.com/embed/" + t.video_id + "?playsinline=1&rel=0&hl=ja";
@@ -3006,6 +3136,24 @@ function updatePlayerUI() {
   }
   document.getElementById("pbSub").innerHTML = subHtml;
 
+  // 笠松: 地方競馬ライブ埋め込みの操作バー（笠松のメイン映像のときだけ表示）
+  const ksBar = document.getElementById("ksBar");
+  if (ksBar) {
+    const ksMain = currentTrack === KASAMATSU_TRACK && !currentSub;
+    ksBar.hidden = !ksMain;
+    if (ksMain) {
+      const modeBtn = document.getElementById("ksModeBtn");
+      const ytBtn = document.getElementById("ksYtBtn");
+      if (modeBtn) {
+        modeBtn.hidden = ksYt;
+        modeBtn.textContent = ksView === "full" ? "拡大" : "全体表示";
+        modeBtn.setAttribute("aria-pressed", ksView === "full" ? "true" : "false");
+        modeBtn.title = ksView === "full" ? "映像だけに拡大表示" : "地方競馬ライブのページ全体を表示";
+      }
+      if (ytBtn) ytBtn.textContent = ksYt ? "地方競馬ライブに切替" : "YouTubeに切替";
+    }
+  }
+
   const vid = currentVideoId || t.video_id;
   const openHref = vid ? ("https://www.youtube.com/watch?v=" + vid) : (t.live_url || t.channel_url || OFFICIAL_LIVE_URL);
   document.getElementById("openApp").href = openHref;
@@ -3013,6 +3161,7 @@ function updatePlayerUI() {
   updateTopSubline(nowJst());
   renderTabs();
   renderRaceChips(nowJst());
+  layoutKasamatsuFrame();
 }
 
 function renderTabs() {
@@ -3041,7 +3190,7 @@ function syncScrollPadding() {
   const h = document.getElementById("stickyArea").offsetHeight;
   document.documentElement.style.scrollPaddingTop = (h + 8) + "px";
 }
-window.addEventListener("resize", syncScrollPadding);
+window.addEventListener("resize", () => { syncScrollPadding(); layoutKasamatsuFrame(); });
 
 /* ---- race list ---- */
 function favKey(id) { return (DATA ? DATA.date : "") + "|" + id; }
@@ -3183,7 +3332,7 @@ function updateHero(now) {
   sub.textContent = (next.name || "") + "（" + (next.dist || "") + (next.heads != null ? "・" + next.heads + "頭" : "") + "）";
   btn.hidden = false;
   const tr = TRACKS[next.track] || {};
-  btn.textContent = tr.video_id ? (next.track + "の映像に切替") : (next.track + "を表示");
+  btn.textContent = (tr.video_id || next.track === KASAMATSU_TRACK) ? (next.track + "の映像に切替") : (next.track + "を表示");
   btn.onclick = () => {
     setSource(next.track, null, { autoplay: true, expand: true, scrollTop: true });
     showToast(next.track + next.r + "R の発走が近い！ " + next.track + "の映像に切り替えました");
@@ -3197,7 +3346,7 @@ function checkAutoSwitch(now) {
   const cands = RACES.filter(r => {
     if (fired.has(favKey(r.id))) return false;
     const tr = TRACKS[r.track] || {};
-    if (!tr.video_id) return false;
+    if (!tr.video_id && r.track !== KASAMATSU_TRACK) return false;
     return now.total >= r.ts - 60 && now.total < r.ts + 120;
   });
   if (!cands.length) return;
@@ -3308,6 +3457,8 @@ function lockApp(clearRemember) {
   document.getElementById("heroBtn").hidden = true;
   const fr = document.getElementById("ytFrame");
   fr.hidden = true; fr.removeAttribute("src");
+  hideKsFrame();
+  document.getElementById("ksBar").hidden = true;
   document.getElementById("playerEmpty").hidden = true;
   document.getElementById("footNote").innerHTML = "";
   document.getElementById("topSub").textContent = "合言葉を入力してください";
@@ -4907,7 +5058,7 @@ document.getElementById("tabs").addEventListener("click", (e) => {
   }
   setSource(track, null, { autoplay: true, expand: true });
   const t = TRACKS[track] || {};
-  showToast(track + (t.video_id ? "のYouTubeライブに切り替えました" : "の配信情報を表示しています"));
+  showToast(track + (isKsEmbed() ? "の地方競馬ライブに切り替えました" : (t.video_id ? "のYouTubeライブに切り替えました" : "の配信情報を表示しています")));
 });
 
 document.getElementById("pbSub").addEventListener("click", (e) => {
@@ -4927,6 +5078,20 @@ document.getElementById("pbSub").addEventListener("click", (e) => {
   }
   setSource(currentTrack, sub, { autoplay: true, expand: true });
   showToast("サブ配信に切り替えました");
+});
+
+/* 笠松: 地方競馬ライブ埋め込みの操作バー */
+document.getElementById("ksModeBtn").addEventListener("click", () => {
+  if (currentTrack !== KASAMATSU_TRACK || currentSub || ksYt) return;
+  ksView = ksView === "full" ? "crop" : "full";
+  updatePlayerUI();
+  showToast(ksView === "full" ? "地方競馬ライブを全体表示にしました" : "映像だけに拡大しました");
+});
+document.getElementById("ksYtBtn").addEventListener("click", () => {
+  if (currentTrack !== KASAMATSU_TRACK || currentSub) return;
+  ksYt = !ksYt;
+  setSource(currentTrack, null, { autoplay: true, expand: true });
+  showToast(ksYt ? "笠松をYouTube埋め込みに切り替えました" : "笠松を地方競馬ライブ埋め込みに戻しました");
 });
 
 document.getElementById("raceList").addEventListener("click", (e) => {
@@ -4961,7 +5126,7 @@ document.getElementById("raceList").addEventListener("click", (e) => {
     return;
   }
   setSource(track, null, { autoplay: true, expand: true, scrollTop: true });
-  showToast(track + "のYouTubeライブに切り替えました" + (race ? "（" + race.r + "R " + race.name + "）" : ""));
+  showToast(track + (isKsEmbed() ? "の地方競馬ライブに切り替えました" : "のYouTubeライブに切り替えました") + (race ? "（" + race.r + "R " + race.name + "）" : ""));
 });
 
 document.getElementById("autoBtn").addEventListener("click", () => {
