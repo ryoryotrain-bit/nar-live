@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """合言葉ロック用の暗号化ビルドスクリプト（AES-256-GCM / PBKDF2-SHA256 100,000回）
 
-環境変数 NAR_LIVE_PASSCODE の合言葉から鍵を導出し、data/today.json と
-data/l3/*.json を暗号化して data/today.enc.json・data/l3/*.enc.json を作る。
+環境変数 NAR_LIVE_PASSCODE の合言葉から鍵を導出し、data/today.json・
+data/l3/*.json・data/l3/pdf/*.pdf を暗号化して data/today.enc.json・
+data/l3/*.enc.json・data/l3/pdf/*.pdf.enc を作る。
 あわせて data/auth.json（暗号化有効フラグ・KDFパラメータ・ファイル一覧）を書き出す。
 index.html は data/auth.json が有効なときだけ合言葉ゲートを出し、ブラウザ内で
 Web Crypto API（PBKDF2→AES-GCM）で復号する。
@@ -20,6 +21,7 @@ Web Crypto API（PBKDF2→AES-GCM）で復号する。
                            {"key":"l3:2026-12-29","path":"l3/2026-12-29.enc.json"}],"updated_at":"..."}
     data/today.enc.json   {"v":1,"alg":"AES-256-GCM","iv":"<b64 12byte>","ct":"<b64 暗号文+16byteタグ>"}
     data/l3/2026-12-29.enc.json  同上
+    data/l3/pdf/2026-12-29_oi.pdf.enc   PDFバイナリを同じエンベロープ形式（iv+ct の base64）で暗号化
     ※ AAD（追加認証データ）に data/ からの相対パス（"today.enc.json" 等）を使う。
        別ファイルへのすり替えを防ぐため、ブラウザ側も同じパスを AAD に使う。
 """
@@ -67,7 +69,7 @@ def _aesgcm():
 
 
 def list_plaintext_files(data_dir: str):
-    """暗号化対象の平文ファイル（data/today.json, data/l3/*.json）。"""
+    """暗号化対象の平文ファイル（data/today.json, data/l3/*.json, data/l3/pdf/*.pdf）。"""
     out = []
     today = os.path.join(data_dir, "today.json")
     if os.path.isfile(today):
@@ -80,15 +82,33 @@ def list_plaintext_files(data_dir: str):
             continue
         date = name[:-5]
         out.append((f"l3:{date}", f"l3/{name}", p))
+    for p in sorted(glob.glob(os.path.join(data_dir, "l3", "pdf", "*.pdf"))):
+        name = os.path.basename(p)
+        if not name.endswith(".pdf"):
+            continue
+        stem = name[:-4]   # 例: 2026-12-29_oi
+        out.append((f"pdf:{stem}", f"l3/pdf/{name}", p))
     return out
 
 
-def enc_path_for(data_dir: str, rel_plain: str) -> str:
-    return os.path.join(data_dir, rel_plain[:-5] + ".enc.json")
-
-
 def rel_enc_for(rel_plain: str) -> str:
+    """平文の相対パス → 暗号文の相対パス（JSON は .enc.json、PDF は .pdf.enc）。"""
+    if rel_plain.endswith(".pdf"):
+        return rel_plain + ".enc"
     return rel_plain[:-5] + ".enc.json"
+
+
+def rel_plain_for(rel_enc: str) -> str:
+    """暗号文の相対パス → 平文の相対パス。"""
+    if rel_enc.endswith(".pdf.enc"):
+        return rel_enc[:-4]
+    if rel_enc.endswith(".enc.json"):
+        return rel_enc[:-len(".enc.json")] + ".json"
+    raise ValueError("未対応の暗号文パス: " + rel_enc)
+
+
+def enc_path_for(data_dir: str, rel_plain: str) -> str:
+    return os.path.join(data_dir, rel_enc_for(rel_plain))
 
 
 def read_auth(data_dir: str):
@@ -172,7 +192,7 @@ def encrypt(site_dir: str, passcode: str, keep_plain: bool = False, verbose: boo
     print(f"  data/auth.json 作成（enabled=true）")
     print("  平文ファイル: " + ("残しています（--keep-plain）" if keep_plain else "削除しました"))
     if not keep_plain:
-        print("  ※ data/l3/ に他の平文JSONがある場合は別途削除してください（対象は today.json と l3/*.json）")
+        print("  ※ data/l3/ に他の平文JSON・PDFがある場合は別途削除してください（対象は today.json・l3/*.json・l3/pdf/*.pdf）")
     return 0
 
 
@@ -204,7 +224,7 @@ def decrypt(site_dir: str, passcode: str, verbose: bool = True) -> int:
         except Exception:  # noqa: BLE001
             print("! 復号に失敗しました（合言葉が違います）", file=sys.stderr)
             return 1
-        rel_plain = rel_enc[:-len(".enc.json")] + ".json"
+        rel_plain = rel_plain_for(rel_enc)
         abs_plain = os.path.join(data_dir, rel_plain)
         with open(abs_plain, "wb") as f:
             f.write(pt)
@@ -231,6 +251,8 @@ def status(site_dir: str) -> int:
     today_plain = os.path.isfile(os.path.join(data_dir, "today.json"))
     l3_plain = [os.path.basename(p) for p in sorted(glob.glob(os.path.join(data_dir, "l3", "*.json"))) if not p.endswith(".enc.json")]
     encs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(data_dir, "**", "*.enc.json"), recursive=True))
+    pdf_plain = sorted(os.path.basename(p) for p in glob.glob(os.path.join(data_dir, "l3", "pdf", "*.pdf")))
+    pdf_encs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(data_dir, "l3", "pdf", "*.pdf.enc")))
     if auth:
         print(f"状態: 合言葉ロック有効（{len(auth.get('files') or [])}ファイル, PBKDF2 {auth.get('iterations'):,}回, AES-256-GCM）")
         for ent in auth.get("files") or []:
@@ -238,6 +260,7 @@ def status(site_dir: str) -> int:
     else:
         print("状態: 平文公開（auth.json なし または enabled=false）")
     print(f"平文 today.json: {'あり' if today_plain else 'なし'} / 平文 l3: {len(l3_plain)}件 / encファイル: {len(encs)}件")
+    print(f"平文 PDF: {len(pdf_plain)}件 / 暗号化PDF: {len(pdf_encs)}件")
     return 0
 
 

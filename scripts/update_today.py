@@ -727,6 +727,10 @@ def carry_l3_meta(data, prev_same_day):
     prev_tracks = prev_same_day.get("tracks") or {}
     for t, tr in (data.get("tracks") or {}).items():
         pt = prev_tracks.get(t) or {}
+        # PDF出馬表メタ（build_l3_json.py が付与）も同じ日付のあいだ引き継ぐ
+        if pt.get("has_pdf") and isinstance(pt.get("pdf"), dict):
+            tr["has_pdf"] = True
+            tr["pdf"] = pt["pdf"]
         if not pt.get("has_l3"):
             continue
         tr["has_l3"] = True

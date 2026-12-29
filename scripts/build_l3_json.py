@@ -30,6 +30,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -43,6 +44,14 @@ TODAY_JSON = os.path.join(DATA_DIR, "today.json")
 DEFAULT_L3_DIR = os.path.join(os.path.dirname(SITE_DIR), "nar_l3")   # .../keiba/nar_l3
 
 RED_TOP = "#A00000"
+
+# today.json に slug がない場合の場所→slug（update_today.py の TRACK_DEFS と同じもの）
+SLUG_FALLBACK = {
+    "帯広": "obihiro", "門別": "monbetsu", "盛岡": "morioka", "水沢": "mizusawa",
+    "浦和": "urawa", "船橋": "funabashi", "大井": "oi", "川崎": "kawasaki",
+    "金沢": "kanazawa", "笠松": "kasamatsu", "名古屋": "nagoya", "園田": "sonoda",
+    "姫路": "himeji", "高知": "kochi", "佐賀": "saga",
+}
 
 # ---------------------------------------------------------------------------
 # その日のデータ鮮度メモ（CSV・まとめファイルから抜き出した事実）
@@ -307,6 +316,36 @@ def parse_recent(text):
     return out
 
 
+def count_pdf_pages(path):
+    """PDFのページ数を数える。pypdf があれば優先、なければ簡易正規表現で代替。"""
+    try:
+        from pypdf import PdfReader  # type: ignore
+        return len(PdfReader(path).pages)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        with open(path, "rb") as f:
+            b = f.read()
+        n = len(re.findall(rb"/Type\s*/Page\b(?!s)", b))
+        return n or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def find_track_pdf(l3_dir, date_str, track):
+    """その日・その場の L3指数出馬表PDF（例: 2026-12-29_大井_全12R_L3指数出馬表.pdf）を探す。"""
+    pats = [f"{date_str}_{track}_*L3指数出馬表.pdf", f"{date_str}_{track}_L3指数出馬表.pdf"]
+    cands = []
+    for pat in pats:
+        cands.extend(glob.glob(os.path.join(l3_dir, pat)))
+    cands = sorted(set(cands))
+    if not cands:
+        return None
+    rev = [c for c in cands if "改訂版" in os.path.basename(c)]
+    pool = rev or cands
+    return max(pool, key=os.path.getmtime)
+
+
 def load_best3_dist(l3_dir):
     p = os.path.join(l3_dir, "best3_dist.json")
     try:
@@ -358,6 +397,17 @@ def build(date_str, l3_dir, site_dir, keep_today=False):
     meta_tracks = meta.get("tracks", {})
     race_notes = meta.get("race_notes", {})
 
+    # ---- PDF同梱用（暗号化前の平文PDFを置く場所。前日以前の古いPDFは掃除する） ----
+    pdf_out_dir = os.path.join(l3_out_dir, "pdf")
+    os.makedirs(pdf_out_dir, exist_ok=True)
+    for p in glob.glob(os.path.join(pdf_out_dir, "*")):
+        bn = os.path.basename(p)
+        if not bn.startswith(date_str + "_") and os.path.isfile(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
     # ---- CSV読み込み（場ごとにレース番号でまとめる） ----
     by_track = {}
     used_files = []
@@ -405,6 +455,26 @@ def build(date_str, l3_dir, site_dir, keep_today=False):
         track_meta = meta_tracks.get(track, {})
         built = track_meta.get("built") or parse_md_built(l3_dir, date_str, track)
         freshness = track_meta.get("freshness") or "CSV作成時点の確定結果まで反映"
+
+        # ---- PDF出馬表のメタ情報（あれば平文PDFを data/l3/pdf/{date}_{slug}.pdf に置く） ----
+        slug_eff = slug or SLUG_FALLBACK.get(track, "")
+        pdf_src = find_track_pdf(l3_dir, date_str, track)
+        pdf_meta = None
+        if pdf_src and slug_eff:
+            with open(pdf_src, "rb") as f:
+                head = f.read(5)
+            if head == b"%PDF-":
+                dst_plain = os.path.join(pdf_out_dir, f"{date_str}_{slug_eff}.pdf")
+                shutil.copyfile(pdf_src, dst_plain)
+                pdf_meta = {
+                    "filename": os.path.basename(pdf_src),
+                    "path": f"l3/pdf/{date_str}_{slug_eff}.pdf.enc",
+                    "key": f"pdf:{date_str}_{slug_eff}",
+                    "size": os.path.getsize(pdf_src),
+                    "pages": count_pdf_pages(pdf_src),
+                }
+            else:
+                print(f"  ! {os.path.basename(pdf_src)} はPDFヘッダーではないため除外しました", file=sys.stderr)
         races_out = {}
         for rn in sorted(tr["races"].keys()):
             rows = tr["races"][rn]["rows"]
@@ -509,6 +579,8 @@ def build(date_str, l3_dir, site_dir, keep_today=False):
             "source_file": tr["file"],
             "races": races_out,
         }
+        if pdf_meta:
+            tracks_out[track]["pdf"] = pdf_meta
 
     now = datetime.now(JST)
     l3 = {
@@ -563,9 +635,16 @@ def build(date_str, l3_dir, site_dir, keep_today=False):
                         marked += 1
                     else:
                         race.pop("has_l3", None)
+                if tdata.get("pdf"):
+                    tr["has_pdf"] = True
+                    tr["pdf"] = tdata["pdf"]
+                else:
+                    tr.pop("has_pdf", None)
+                    tr.pop("pdf", None)
                 track_info[tname] = {
                     "has_l3": True, "races": len(races), "l3_races": races,
                     "freshness": tdata["freshness"], "built": tdata["built"],
+                    "has_pdf": bool(tdata.get("pdf")), "pdf": tdata.get("pdf"),
                 }
             today["l3"] = {
                 "has_l3": True,
@@ -581,8 +660,10 @@ def build(date_str, l3_dir, site_dir, keep_today=False):
     # ---- サマリー ----
     print(f"=== L3指数出馬表 JSON 変換 {date_str} ===")
     for tname, tdata in tracks_out.items():
+        pm = tdata.get("pdf")
+        pinfo = (f" | PDF: {pm['filename']} ({pm['size']:,}B, {pm['pages']}p)" if pm else " | PDF: なし")
         print(f"  {tname}: {len(tdata['races'])}R / {sum(len(r['horses']) for r in tdata['races'].values())}頭"
-              f" | 鮮度: {tdata['freshness']} | 作成: {tdata['built']}")
+              f" | 鮮度: {tdata['freshness']} | 作成: {tdata['built']}" + pinfo)
     print(f"合計 {len(tracks_out)}場 {total_races}R {total_horses}頭")
     print(f"書き出し: {out_path} ({os.path.getsize(out_path):,} bytes)")
     if today is not None and not keep_today:

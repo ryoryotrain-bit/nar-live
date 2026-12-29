@@ -1,0 +1,9 @@
+# 平文データは絶対にコミットしない（追跡するのは暗号文 *.enc.json / *.pdf.enc のみ）
+data/today.json
+data/l3/*.json
+!data/l3/*.enc.json
+data/l3/pdf/*.pdf
+
+# Python
+__pycache__/
+*.pyc

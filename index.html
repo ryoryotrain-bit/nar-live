@@ -2243,6 +2243,51 @@
   .bv-empty b { color: var(--text); }
   .bv-note { margin-top: 6px; font-size: 10.5px; color: var(--muted); line-height: 1.6; }
 
+  /* ===== PDF出馬表ボタン・ボトムシート ===== */
+  .ip-btn.pdf {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 900;
+  }
+  .ip-btn.pdf[hidden] { display: none; }
+  .ip-btn.pdf:disabled { opacity: 0.6; cursor: default; }
+  .pdf-sheet-wrap {
+    position: fixed; inset: 0; z-index: 90;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .pdf-sheet-wrap[hidden] { display: none; }
+  .pdf-sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+  .pdf-sheet-card {
+    position: relative; width: 100%; max-width: 480px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-bottom: none;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
+  }
+  .pdf-sheet-head { display: flex; align-items: flex-start; gap: 8px; }
+  .pdf-sheet-icon { font-size: 22px; line-height: 1.2; }
+  .pdf-sheet-titles { flex: 1 1 auto; min-width: 0; }
+  .pdf-sheet-title { font-size: 14px; font-weight: 900; line-height: 1.35; }
+  .pdf-sheet-sub { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+  .pdf-sheet-x {
+    flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-size: 13px; font-weight: 900; cursor: pointer;
+  }
+  .pdf-sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .pdf-act {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 46px; padding: 0 10px; border-radius: 11px;
+    border: 1px solid var(--accent); background: var(--surface-2); color: var(--accent);
+    font-size: 13px; font-weight: 900; text-decoration: none; text-align: center;
+  }
+  .pdf-act.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .pdf-act.primary { color: #06211e; } }
+  .pdf-act:active { transform: scale(0.98); }
+  .pdf-sheet-note { margin-top: 8px; font-size: 10.5px; color: var(--muted); font-weight: 600; line-height: 1.55; }
+
   /* ダークモードの読みやすさ調整 */
   @media (prefers-color-scheme: light) {
     .tc-btn.spat {
@@ -2342,6 +2387,7 @@
         <div class="ip-meta" id="ipMeta"></div>
         <div class="ip-ctl">
           <button class="ip-btn" id="ipFormationBtn" type="button" aria-expanded="false">予想隊列 ▾</button>
+          <button class="ip-btn pdf" id="ipPdfBtn" type="button" hidden>📄 PDF出馬表</button>
           <button class="ip-btn bet" id="ipBetBtn" type="button" aria-expanded="false" hidden>買い目を作る</button>
           <div class="seg ip-seg" role="group" aria-label="表示形式">
             <button type="button" data-ip-mode="compact" class="on">コンパクト表</button>
@@ -2430,6 +2476,25 @@
     <div class="sheet-body-inner" id="l3BodyInner"></div>
   </div>
 </section>
+
+<div class="pdf-sheet-wrap" id="pdfSheet" hidden role="dialog" aria-modal="true" aria-labelledby="pdfSheetTitle">
+  <div class="pdf-sheet-backdrop" data-pdf-close></div>
+  <div class="pdf-sheet-card">
+    <div class="pdf-sheet-head">
+      <div class="pdf-sheet-icon" aria-hidden="true">📄</div>
+      <div class="pdf-sheet-titles">
+        <div class="pdf-sheet-title" id="pdfSheetTitle">PDF出馬表の準備ができました</div>
+        <div class="pdf-sheet-sub" id="pdfSheetSub"></div>
+      </div>
+      <button class="pdf-sheet-x" id="pdfSheetClose" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="pdf-sheet-btns">
+      <a class="pdf-act primary" id="pdfOpenLink" href="#" target="_blank" rel="noopener">新しいタブで開く</a>
+      <a class="pdf-act" id="pdfDlLink" href="#" download>ダウンロード</a>
+    </div>
+    <div class="pdf-sheet-note">うまく開けないときは「ダウンロード」を押して、端末のPDFビューアでご覧ください。PDFはこの端末内で復号しています（合言葉は送信されません）。</div>
+  </div>
+</div>
 
 <div class="gate" id="gate" hidden>
   <form class="gate-card" id="gateForm" autocomplete="off">
@@ -2525,6 +2590,10 @@ let L3_DATE = null;
 let L3_PROMISE = null;
 let L3_OPEN = null;        // { track, r }
 let L3_SORT = "num";       // num=馬番順 / idx=指数順
+
+/* ---- PDF出馬表（暗号化 .pdf.enc を復号して Blob URL で開く） ---- */
+let PDF_CACHE = {};        // 復号済みPDFのBlob URLキャッシュ（メモリのみ・ロックで破棄）
+let pdfBusyTrack = null;   // PDF復号中の場（連打防止）
 
 /* ---- インライン出馬表・ビュー切替 ---- */
 let selectedR = null;          // 現在選択中のレース番号（currentTrack 内）
@@ -3450,6 +3519,8 @@ function lockApp(clearRemember) {
   document.getElementById("ipNote").hidden = true;
   document.getElementById("ipFormation").hidden = true;
   document.getElementById("ipNextBadge").hidden = true;
+  const ipPdf = document.getElementById("ipPdfBtn");
+  if (ipPdf) { ipPdf.hidden = true; ipPdf.disabled = true; ipPdf.textContent = "📄 PDF出馬表"; }
   document.getElementById("ipContent").innerHTML = "";
   document.getElementById("heroTitle").textContent = "ロック中";
   document.getElementById("heroSub").textContent = "";
@@ -3531,7 +3602,7 @@ async function boot() {
 }
 
 /* ---- L3指数出馬表ビューア ---- */
-function resetL3() { L3 = null; L3_DATE = null; L3_PROMISE = null; }
+function resetL3() { L3 = null; L3_DATE = null; L3_PROMISE = null; clearPdfCache(); closePdfSheet(); }
 async function ensureL3() {
   if (!DATA) throw new Error("データが読み込まれていません");
   const date = DATA.date;
@@ -3576,6 +3647,126 @@ function wakuBadge(waku, num, lg) {
 }
 function circledNum(n) {
   return (n >= 1 && n <= 20) ? String.fromCharCode(0x2460 + n - 1) : String(n);
+}
+
+/* ---- PDF出馬表ビューア ---- */
+function pdfMetaFor(track) {
+  const tr = TRACKS && track ? TRACKS[track] : null;
+  const p = tr && tr.pdf;
+  return (p && (p.path || p.key)) ? p : null;
+}
+function syncPdfBtn() {
+  const btn = document.getElementById("ipPdfBtn");
+  if (!btn) return;
+  const meta = (DATA && currentTrack) ? pdfMetaFor(currentTrack) : null;
+  if (!meta) {
+    btn.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "📄 PDF出馬表";
+    return;
+  }
+  btn.hidden = false;
+  const busy = pdfBusyTrack === currentTrack;
+  btn.disabled = busy;
+  btn.textContent = busy ? "読込中…" : "📄 PDF出馬表";
+  btn.setAttribute("aria-label", currentTrack + "のPDF出馬表を開く");
+}
+function fmtPdfBytes(n) {
+  const v = Number(n) || 0;
+  if (v >= 1024 * 1024) return (v / (1024 * 1024)).toFixed(2) + "MB";
+  return Math.max(1, Math.round(v / 1024)) + "KB";
+}
+function clearPdfCache() {
+  Object.keys(PDF_CACHE).forEach(k => { try { URL.revokeObjectURL(PDF_CACHE[k].url); } catch (e) {} });
+  PDF_CACHE = {};
+  pdfBusyTrack = null;
+}
+function closePdfSheet() {
+  const wrap = document.getElementById("pdfSheet");
+  if (!wrap) return;
+  wrap.hidden = true;
+  const open = document.getElementById("pdfOpenLink");
+  const dl = document.getElementById("pdfDlLink");
+  if (open) open.removeAttribute("href");
+  if (dl) dl.removeAttribute("href");
+}
+function showPdfSheet(track, meta, cached) {
+  const wrap = document.getElementById("pdfSheet");
+  document.getElementById("pdfSheetTitle").textContent = track + " のPDF出馬表";
+  const sub = [];
+  if (meta.filename) sub.push(meta.filename);
+  if (meta.pages != null) sub.push(meta.pages + "ページ");
+  const bsz = (cached && cached.blob) ? cached.blob.size : meta.size;
+  if (bsz != null) sub.push(fmtPdfBytes(bsz));
+  document.getElementById("pdfSheetSub").textContent = sub.join(" ・ ");
+  const open = document.getElementById("pdfOpenLink");
+  const dl = document.getElementById("pdfDlLink");
+  open.href = cached.url;
+  dl.href = cached.url;
+  const fname = meta.filename || ((DATA ? DATA.date : "race") + "_" + track + "_L3指数出馬表.pdf");
+  dl.setAttribute("download", fname);
+  wrap.hidden = false;
+}
+async function loadPdfBlob(meta, track) {
+  if (AUTH) {
+    if (!CRYPTO_KEY) throw new Error("合言葉のロックが解除されていません");
+    let ent = meta.key ? authFile(meta.key) : null;
+    if (!ent && Array.isArray(AUTH.files) && meta.path) ent = AUTH.files.find(f => f.path === meta.path) || null;
+    if (!ent) throw new Error("PDFの暗号化データが見つかりません");
+    const res = await fetch("data/" + ent.path + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const env = await res.json();
+    if (!env || !env.iv || !env.ct) throw new Error("暗号化ファイルの形式が不正です");
+    if (env.alg && env.alg !== "AES-256-GCM") throw new Error("未対応の暗号方式です");
+    const buf = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: b64ToBuf(env.iv), additionalData: new TextEncoder().encode(ent.path) },
+      CRYPTO_KEY, b64ToBuf(env.ct)
+    );
+    return new Blob([buf], { type: "application/pdf" });
+  }
+  // 平文公開モード（合言葉ロック無効時・テスト用）
+  let rel = meta.path || "";
+  if (rel.endsWith(".enc")) rel = rel.slice(0, -4);
+  if (!rel) {
+    const tr = TRACKS[track] || {};
+    rel = "l3/pdf/" + DATA.date + "_" + (tr.slug || track) + ".pdf";
+  }
+  const res = await fetch("data/" + rel + "?t=" + Date.now(), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return new Blob([await res.arrayBuffer()], { type: "application/pdf" });
+}
+async function openTrackPdf() {
+  if (!DATA || !currentTrack) return;
+  if (pdfBusyTrack) return;
+  const track = currentTrack;
+  const meta = pdfMetaFor(track);
+  if (!meta) return;
+  const ckey = DATA.date + "|" + track + "|" + (meta.path || meta.key || "");
+  const hit = PDF_CACHE[ckey];
+  if (hit) { showPdfSheet(track, meta, hit); return; }
+  const dateAtStart = DATA.date;
+  pdfBusyTrack = track;
+  syncPdfBtn();
+  try {
+    const blob = await loadPdfBlob(meta, track);
+    if (AUTH && !UNLOCKED) return;              // 読み込み中にロックされた
+    if (!DATA || DATA.date !== dateAtStart) { pdfBusyTrack = null; syncPdfBtn(); return; }
+    if (blob.size < 5) throw new Error("PDFが空です");
+    const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+    const okHead = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2D;
+    if (!okHead) throw new Error("PDFの形式が不正です");
+    const url = URL.createObjectURL(blob);
+    PDF_CACHE[ckey] = { url: url, blob: blob };
+    pdfBusyTrack = null;
+    syncPdfBtn();
+    showPdfSheet(track, meta, PDF_CACHE[ckey]);
+  } catch (e) {
+    pdfBusyTrack = null;
+    syncPdfBtn();
+    if (AUTH && !UNLOCKED) return;
+    console.error("PDF load failed:", e);
+    showToast("PDFを開けませんでした：" + String(e && e.message ? e.message : e));
+  }
 }
 
 async function openL3(track, r, opts) {
@@ -3801,6 +3992,7 @@ function compactDetailHtml(h) {
 }
 function renderInline() {
   const token = ++ipToken;
+  syncPdfBtn();
   const titleEl = document.getElementById("ipTitle");
   const metaEl = document.getElementById("ipMeta");
   const badgeEl = document.getElementById("ipNextBadge");
@@ -4896,6 +5088,7 @@ document.querySelector(".view-tabs").addEventListener("click", (e) => {
 });
 
 document.getElementById("inlinePanel").addEventListener("click", (e) => {
+  if (e.target.closest("#ipPdfBtn")) { openTrackPdf(); return; }
   if (e.target.closest("#ipBetBtn")) { toggleBetMode(); return; }
   if (e.target.closest("#ipBetSummaryBtn")) { openBetsViewForCurrent(); return; }
   if (e.target.closest("[data-bb-close]")) { toggleBetMode(false); return; }
@@ -5182,6 +5375,9 @@ document.getElementById("gateEye").addEventListener("click", () => {
 document.getElementById("lockBtn").addEventListener("click", () => { if (AUTH) lockApp(true); });
 
 document.getElementById("l3Close").addEventListener("click", closeL3);
+document.getElementById("pdfSheet").addEventListener("click", (e) => {
+  if (e.target.closest("[data-pdf-close]") || e.target.closest("#pdfSheetClose")) closePdfSheet();
+});
 document.getElementById("l3Sheet").addEventListener("click", (e) => {
   const sb = e.target.closest("[data-l3-sort]");
   if (sb && L3_OPEN) {
@@ -5198,7 +5394,11 @@ document.getElementById("l3Sheet").addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && L3_OPEN) closeL3();
+  if (e.key === "Escape") {
+    const ps = document.getElementById("pdfSheet");
+    if (ps && !ps.hidden) { closePdfSheet(); return; }
+    if (L3_OPEN) closeL3();
+  }
 });
 
 /* ---- init ---- */
