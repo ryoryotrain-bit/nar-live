@@ -1,0 +1,4752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1217" media="(prefers-color-scheme: dark)">
+<title>地方競馬 ライブビューアー</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%87%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #eef1f5;
+    --text: #14181f;
+    --muted: #5a6472;
+    --border: #dfe4ec;
+    --accent: #0f766e;
+    --accent-soft: #e6f4f2;
+    --hot: #b91c1c;
+    --hot-soft: #fef2f2;
+    --star: #d97706;
+    --star-soft: #fff7e6;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    --sticky-bg: rgba(246, 247, 249, 0.95);
+    --warn-bg: #fff7e6;
+    --warn-text: #7c4a03;
+    --warn-border: #f5c26b;
+    --redtop: #A00000;
+    --redtop-soft: #fbeaea;
+    --spat: #1d4ed8;
+    --card-red: #ef4444;
+    --next-yellow: #fbbf24;
+    --next-text: #92400e;
+    --chip-bg: #eef1f5;
+    --chip-text: #3b4351;
+    --sel-bg: #fbbf24;
+    --sel-text: #1f1300;
+    --sel-border: #ef4444;
+    --topcard-bg: rgba(255, 255, 255, 0.97);
+    --bet: #16a34a;
+    --bet-soft: #e7f8ed;
+    --bet-text: #14532d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1217;
+      --surface: #181c24;
+      --surface-2: #222834;
+      --text: #f3f5f8;
+      --muted: #9aa5b5;
+      --border: #2a3140;
+      --accent: #2dd4bf;
+      --accent-soft: #102a27;
+      --hot: #f87171;
+      --hot-soft: #2c1517;
+      --star: #fbbf24;
+      --star-soft: #2b2110;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --sticky-bg: rgba(15, 18, 23, 0.95);
+      --warn-bg: #2b2110;
+      --warn-text: #fcd48a;
+      --warn-border: #7a5a1c;
+      --redtop: #ff6b6b;
+      --redtop-soft: rgba(239, 68, 68, 0.16);
+      --spat: #1d4ed8;
+      --card-red: #ef4444;
+      --next-yellow: #fbbf24;
+      --next-text: #fbbf24;
+      --chip-bg: #1c222d;
+      --chip-text: #c3ccda;
+      --sel-bg: #fbbf24;
+      --sel-text: #1a1206;
+      --sel-border: #ef4444;
+      --topcard-bg: rgba(15, 18, 23, 0.96);
+      --bet: #22c55e;
+      --bet-soft: #0f2a1b;
+      --bet-text: #86efac;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    scroll-padding-top: 360px;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 12px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+  header.top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 19px;
+    font-weight: 800;
+    margin: 0;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .top-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .clock {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    text-align: right;
+  }
+  .updated {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: right;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+  .banner {
+    margin: 0 0 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--warn-border);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .banner b { font-weight: 800; }
+
+  /* ===== Sticky player block ===== */
+  .sticky {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    margin: 0 -14px 12px;
+    background: var(--sticky-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .player-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    overflow: hidden;
+  }
+  .player-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .player-frame iframe[hidden] { display: none; }
+  .empty-video {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    text-align: center;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .empty-video[hidden] { display: none; }
+  .ev-title { font-size: 13px; font-weight: 800; line-height: 1.35; }
+  .ev-sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .ev-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .ev-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .ev-btn.red { background: var(--hot); border-color: transparent; color: #fff; }
+
+  .player-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px 0;
+  }
+  .pb-info { min-width: 0; flex: 1; }
+  .pb-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pb-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 4px;
+    row-gap: 3px;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-top: 1px;
+    min-height: 22px;
+  }
+  .pb-ch {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+  }
+  .live-tag {
+    flex-shrink: 0;
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--hot);
+    color: #fff;
+    margin-right: 4px;
+    vertical-align: 1px;
+  }
+  @media (prefers-color-scheme: dark) { .live-tag { color: #2c1517; } }
+  .live-tag.wait { background: var(--muted); color: #fff; }
+  @media (prefers-color-scheme: dark) { .live-tag.wait { color: #0f1217; } }
+  .sub-chip {
+    flex-shrink: 0;
+    margin-left: 2px;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .sub-chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .sub-chip:active { opacity: 0.8; }
+  .open-app {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: var(--hot);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  @media (prefers-color-scheme: dark) { .open-app { color: #1c0b0b; } }
+  .open-app:active { transform: scale(0.97); opacity: 0.9; }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 12px 0;
+  }
+  .tab {
+    flex: 1 1 48px;
+    min-width: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 3px 2px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  .tab .t-sub {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--muted);
+    margin-top: 1px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab:active { transform: scale(0.97); }
+  .tab.active { color: #fff; border-color: transparent; background: var(--tc, var(--accent)); }
+  .tab.active .t-sub { color: rgba(255, 255, 255, 0.9); }
+  .tab .live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ef4444;
+    margin-right: 3px;
+    vertical-align: 1px;
+  }
+  .tab.active .live-dot { background: #fff; }
+
+  .ctl-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    row-gap: 6px;
+    padding: 6px 12px 6px;
+  }
+  .switch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .switch-btn:active { transform: scale(0.98); }
+  .sw-track {
+    position: relative;
+    width: 32px;
+    height: 19px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+  .sw-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .switch-btn[aria-checked="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .switch-btn[aria-checked="true"] .sw-track { background: var(--accent); }
+  .switch-btn[aria-checked="true"] .sw-knob { transform: translateX(13px); background: #fff; }
+  .sw-label small {
+    font-weight: 700;
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+  .switch-btn[aria-checked="true"] .sw-label small { color: var(--accent); }
+  .sw-state {
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .switch-btn[aria-checked="true"] .sw-state { background: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { .switch-btn[aria-checked="true"] .sw-state { color: #06211e; } }
+  .official-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .official-link:active { opacity: 0.8; }
+  .collapse-btn {
+    margin-left: auto;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .collapse-btn:active { transform: scale(0.97); }
+  body.compact .player-frame,
+  body.compact .player-bar { display: none; }
+  body.compact .tabs { padding-top: 8px; }
+
+  /* ===== Hero (next race) ===== */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .hero.urgent {
+    border-color: var(--hot);
+    background: var(--hot-soft);
+  }
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .hero-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .hero.urgent .hero-label { color: var(--hot); }
+  .countdown {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .hero.urgent .countdown { color: var(--hot); }
+  .hero-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hero-info { min-width: 0; flex: 1 1 150px; }
+  .hero-title {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0 0 2px;
+  }
+  .hero-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .hero-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) { .hero-btn { color: #06211e; } }
+  .hero.urgent .hero-btn { background: var(--hot); color: #fff; }
+  @media (prefers-color-scheme: dark) { .hero.urgent .hero-btn { color: #2c1517; } }
+  .hero-btn:active { transform: scale(0.97); opacity: 0.9; }
+
+  /* ===== List header ===== */
+  .list-ctl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin-bottom: 8px;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0;
+  }
+  .list-toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .toggle-btn {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .toggle-btn.on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .toggle-btn.star.on {
+    background: var(--star-soft);
+    color: var(--star);
+    border-color: var(--star);
+  }
+
+  /* ===== Race list ===== */
+  .list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  @media (min-width: 720px) {
+    .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .row {
+    display: flex;
+    align-items: stretch;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    min-height: 64px;
+  }
+  .row.past { opacity: 0.45; }
+  .row.soon { border-color: var(--hot); background: var(--hot-soft); }
+  .row.next { border-color: var(--accent); }
+  .row.cur { box-shadow: inset 3px 0 0 var(--tc, var(--border)); }
+  .row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 6px 10px 11px;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+  }
+  .row-main:active { background: var(--surface-2); }
+  .time-col {
+    width: 46px;
+    flex-shrink: 0;
+    text-align: center;
+  }
+  .r-time {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .r-status {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-top: 3px;
+    white-space: nowrap;
+  }
+  .row.soon .r-status { color: var(--hot); }
+  .row.next .r-status { color: var(--accent); }
+  .info-col { flex: 1; min-width: 0; }
+  .r-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 2px;
+  }
+  .track-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: #fff;
+    white-space: nowrap;
+    background: var(--tc, var(--muted));
+  }
+  .r-meta {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .r-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--hot);
+    color: #fff;
+    white-space: nowrap;
+  }
+  @media (prefers-color-scheme: dark) { .r-badge { color: #2c1517; } }
+  .r-badge.final { background: var(--surface-2); color: var(--muted); }
+  .r-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-actions {
+    display: flex;
+    align-items: center;
+    border-left: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .fav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 100%;
+    min-height: 44px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .fav-btn[aria-pressed="true"] { color: var(--star); }
+  .fav-btn:active { background: var(--surface-2); }
+  .go-live {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    width: 44px;
+    height: 100%;
+    min-height: 44px;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .go-live small { font-size: 9px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+  .go-live:active { background: var(--surface-2); }
+  .empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 26px 16px;
+    color: var(--muted);
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    line-height: 1.6;
+  }
+  .empty .retry-btn {
+    margin-top: 10px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .foot-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .foot-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 800;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .foot-btn.red { background: var(--hot); border-color: transparent; color: #fff; }
+  @media (prefers-color-scheme: dark) { .foot-btn.red { color: #1c0b0b; } }
+  .foot-note {
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  .foot-note b { color: var(--text); }
+  .foot-note p { margin: 0 0 4px; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 24px);
+    max-width: 92vw;
+    background: #111827;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 100;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ===== SPAT4 / ロック ===== */
+  .spat4-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    background: var(--spat);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .spat4-link:active { opacity: 0.85; }
+  .lock-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .lock-btn[hidden] { display: none; }
+  .lock-btn:active { transform: scale(0.97); }
+
+  /* ===== レース行の出馬表ボタン ===== */
+  .l3-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    height: 100%;
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    border-right: 1px solid var(--border);
+    background: var(--redtop-soft);
+    color: var(--redtop);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1.1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .l3-btn b { font-size: 13px; font-weight: 900; letter-spacing: 0.02em; }
+  .l3-btn small { font-size: 8.5px; font-weight: 800; }
+  .l3-btn:active { background: #f3d6d6; }
+
+  /* ===== L3指数出馬表（全画面シート） ===== */
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .sheet[hidden] { display: none; }
+  .sheet-head {
+    flex-shrink: 0;
+    background: var(--sticky-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: calc(8px + env(safe-area-inset-top)) 12px 7px;
+  }
+  .sheet-top { display: flex; align-items: flex-start; gap: 8px; }
+  .sheet-close {
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sheet-close:active { transform: scale(0.97); }
+  .sheet-title-wrap { flex: 1; min-width: 0; }
+  .sheet-title { font-size: 14.5px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .sheet-sub { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-top: 1px; line-height: 1.35; }
+  .sheet-spat4 {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: var(--spat);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sheet-fresh {
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 600;
+    line-height: 1.45;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .sheet-fresh:empty { display: none; }
+  .ff-chip {
+    font-weight: 800;
+    color: var(--warn-text);
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    border-radius: 5px;
+    padding: 0 5px;
+  }
+  .sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px calc(24px + env(safe-area-inset-bottom));
+  }
+  .sheet-body-inner { max-width: 720px; margin: 0 auto; }
+  .l3-loading { text-align: center; padding: 30px 10px; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.6; }
+  .l3-note {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--warn-border);
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .l3-top3 {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 700;
+    line-height: 1.5;
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+  }
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 11px 11px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+  }
+  .form-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; }
+  .form-title { font-size: 13.5px; font-weight: 800; }
+  .pace-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: #fff;
+    background: #374151;
+    white-space: nowrap;
+  }
+  .pace-badge.slow { background: #1d4ed8; }
+  .pace-badge.mid { background: #374151; }
+  .pace-badge.fast { background: #c2410c; }
+  .form-summary { margin-top: 5px; font-size: 11.5px; color: var(--muted); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+  .zrow { display: flex; align-items: flex-start; gap: 7px; margin-top: 7px; }
+  .zone-tag {
+    flex-shrink: 0;
+    width: 52px;
+    border-radius: 8px;
+    padding: 4px 2px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+  }
+  .zone-tag small { display: block; font-size: 8.5px; font-weight: 700; opacity: 0.9; }
+  .zone-tag.z0 { background: #b91c1c; }
+  .zone-tag.z1 { background: #c2410c; }
+  .zone-tag.z2 { background: #0f766e; }
+  .zone-tag.z3 { background: #475569; }
+  .zone-chips { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+  .zone-chips .none { font-size: 11px; color: var(--muted); font-weight: 600; padding: 3px 0; }
+  .zchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 7px 2px 2px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    line-height: 1.2;
+  }
+  .zchip small { font-size: 10px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .zchip.topfollow { border-color: var(--redtop); }
+  .zchip.topfollow small { color: var(--redtop); font-weight: 800; }
+  .wnum {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+  }
+  .wnum.w1 { background: #ffffff; color: #111; }
+  .wnum.w2 { background: #111111; color: #fff; }
+  .wnum.w3 { background: #d32f2f; color: #fff; }
+  .wnum.w4 { background: #1565c0; color: #fff; }
+  .wnum.w5 { background: #f9a825; color: #111; }
+  .wnum.w6 { background: #2e7d32; color: #fff; }
+  .wnum.w7 { background: #ef6c00; color: #fff; }
+  .wnum.w8 { background: #ec407a; color: #fff; }
+  .wnum.lg { width: 30px; height: 30px; border-radius: 8px; font-size: 16px; }
+  .l3-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 8px; }
+  .l3-count { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .seg button {
+    min-height: 32px;
+    padding: 0 11px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); }
+  .hc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 9px 10px 9px;
+    margin-bottom: 8px;
+    box-shadow: var(--shadow);
+  }
+  .hc-top { display: flex; align-items: flex-start; gap: 8px; }
+  .hc-main { flex: 1; min-width: 0; }
+  .hc-name {
+    font-size: 15.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .rank-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 4px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 900;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .rank-chip.A { background: #fde68a; color: #78350f; }
+  .rank-chip.B { background: #bfdbfe; color: #1e3a8a; }
+  .rank-chip.C { background: #e5e7eb; color: #374151; }
+  .rank-chip.D { background: #f3e8ff; color: #581c87; }
+  .rank-chip.E { background: #fee2e2; color: #7f1d1d; }
+  .prov-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--warn-border);
+  }
+  .hc-idx { flex-shrink: 0; text-align: right; min-width: 74px; }
+  .hc-idx small { display: block; font-size: 9.5px; font-weight: 800; color: var(--muted); letter-spacing: 0.02em; }
+  .hc-idx .v {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 27px;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .hc-idx .sub { font-size: 10px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .hc.topidx .hc-idx { background: var(--redtop-soft); border-radius: 9px; padding: 3px 6px 4px; }
+  .hc.topidx .hc-idx .v { color: var(--redtop); }
+  .hc.topidx .hc-idx small { color: var(--redtop); }
+  .hc-sub {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 700;
+    line-height: 1.5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 8px;
+  }
+  .hc-sub b { color: var(--text); }
+  .form-chip, .style-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .style-chip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .form-chip.f-excellent { background: #fee2e2; color: #b91c1c; }
+  .form-chip.f-good { background: #ffedd5; color: #c2410c; }
+  .form-chip.f-normal { background: var(--surface-2); color: var(--muted); }
+  .form-chip.f-bad { background: #e0e7ff; color: #3730a3; }
+  .form-chip.f-awful { background: #e2e8f0; color: #1e293b; }
+  .form-chip.f-unknown { background: transparent; color: var(--muted); border: 1px dashed var(--border); }
+  .hc-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
+  .tile {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 4px 6px 5px;
+    min-width: 0;
+  }
+  .tile .tl {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--muted);
+    line-height: 1.25;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .tile .tv {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 23px;
+    font-weight: 900;
+    line-height: 1.2;
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .tile .ts {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .tile .l3small { font-size: 13px; font-weight: 900; color: var(--muted); }
+  .tile.rt { background: var(--redtop-soft); border-color: var(--redtop); }
+  .tile.rt .tv { color: var(--redtop); }
+  .tile.rt .tl { color: var(--redtop); }
+  .tile.rt3 { background: var(--redtop-soft); border-color: var(--redtop); }
+  .tile.rt3 .tl, .tile.rt3 .l3small { color: var(--redtop); }
+  .fbadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 900;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .fbadge.top { background: var(--redtop); border-color: var(--redtop); color: #fff; }
+  .hc-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .bdg {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .bdg.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+  .bdg.apt { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .hc details { margin-top: 7px; border-top: 1px dashed var(--border); padding-top: 6px; }
+  .hc details summary {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.4;
+  }
+  .hc details summary::-webkit-details-marker { display: none; }
+  .hc details summary::before { content: "▸"; font-size: 11px; }
+  .hc details[open] summary::before { content: "▾"; }
+  .past-list { list-style: none; margin: 6px 0 0; padding: 0; }
+  .past-list li {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--surface-2);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .past-list li:last-child { border-bottom: none; }
+  .hc-detail-line {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    line-height: 1.55;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+  }
+  .l3-nav { display: flex; gap: 8px; margin-top: 12px; }
+  .l3-nav button {
+    flex: 1;
+    min-height: 42px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .l3-nav button:disabled { opacity: 0.4; cursor: default; }
+  .l3-legend {
+    margin-top: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 11px;
+  }
+  .l3-legend summary { font-size: 12px; font-weight: 800; color: var(--muted); cursor: pointer; }
+  .l3-legend ul { margin: 7px 0 0; padding-left: 17px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .l3-legend b { color: var(--text); }
+  .l3-legend .rt { color: var(--redtop); font-weight: 900; }
+
+  /* ===== 合言葉ゲート ===== */
+  .gate {
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    overflow-y: auto;
+  }
+  .gate[hidden] { display: none; }
+  .gate-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 18px 18px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .gate-icon { font-size: 34px; line-height: 1; }
+  .gate-title { font-size: 18px; font-weight: 800; margin: 10px 0 4px; }
+  .gate-sub { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 0 0 14px; }
+  .gate-field { display: flex; gap: 6px; }
+  .gate-field input {
+    flex: 1;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .gate-field input:focus { outline: none; border-color: var(--accent); }
+  .gate-field input.err { border-color: var(--hot); }
+  .gate-eye {
+    flex-shrink: 0;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gate-remember {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 11px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .gate-remember input { width: 18px; height: 18px; flex-shrink: 0; }
+  .gate-err { min-height: 20px; margin-top: 8px; font-size: 12px; font-weight: 800; color: var(--hot); line-height: 1.4; }
+  .gate-btn {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gate-btn:disabled { opacity: 0.6; }
+  @media (prefers-color-scheme: dark) { .gate-btn { color: #06211e; } }
+  .gate-note { margin-top: 12px; font-size: 10.5px; color: var(--muted); line-height: 1.5; }
+
+  body.locked .wrap, body.booting .wrap { display: none; }
+  .boot {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  body.booting .boot { display: flex; }
+
+  /* ===== 新UI: 上部カード（ヘッダー＋サブタイトル＋映像＋レースチップ＋場タブ） ===== */
+  .sticky.topcard {
+    margin: 0 -14px 10px;
+    background: var(--topcard-bg);
+    border: 1.5px solid var(--card-red);
+    border-top: none;
+    border-radius: 0 0 16px 16px;
+    overflow: hidden;
+  }
+  .tc-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 6px 8px 1px;
+    min-height: 34px;
+  }
+  .tc-track-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .tc-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+  }
+  .tc-dot.up { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
+  .tc-dot.off { background: var(--muted); box-shadow: none; }
+  .tc-track-name {
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .tc-live-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--card-red);
+    color: #fff;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .tc-live-tag.up { background: var(--surface-2); color: var(--muted); }
+  .tc-live-tag[hidden] { display: none; }
+  .tc-subs {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tc-subs:empty { display: none; }
+  .tc-subs .sub-chip {
+    font-size: 9px;
+    padding: 2px 5px;
+    min-height: 19px;
+    margin-left: 0;
+    max-width: 74px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+  }
+  .tc-subs .sub-chip.main {
+    background: var(--card-red);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 900;
+  }
+  .tc-subs .sub-chip.main:not(.active) {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+  .tc-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 900;
+    text-decoration: none;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .tc-btn:active { transform: scale(0.97); opacity: 0.9; }
+  .tc-btn.spat {
+    background: #f3f4f6;
+    color: #111827;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+  .tc-btn.yt {
+    background: #1f2633;
+    color: #fff;
+    border: 1px solid #3a4456;
+  }
+  .tc-collapse {
+    flex-shrink: 0;
+    min-height: 28px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 8.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tc-collapse:active { transform: scale(0.97); }
+  .tc-subline {
+    padding: 0 11px 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.4;
+  }
+  .tc-subline b { color: var(--text); font-weight: 900; }
+  .tc-subline .cd { color: var(--card-red); font-weight: 900; }
+
+  /* レース切替チップ */
+  .race-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 9px 4px;
+    border-top: 1px solid var(--border);
+  }
+  .race-chips:empty { display: none; }
+  .rchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 27px;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1.5px solid transparent;
+    background: var(--chip-bg);
+    color: var(--chip-text);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .rchip:active { transform: scale(0.96); }
+  .rchip b { font-size: 11px; font-weight: 900; }
+  .rchip .rt {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    opacity: 0.9;
+  }
+  .rchip.past { opacity: 0.45; }
+  .rchip.past .rt { text-decoration: line-through; }
+  .rchip.next { border-color: var(--next-yellow); color: var(--next-text); }
+  .rchip.sel {
+    background: var(--sel-bg);
+    color: var(--sel-text);
+    border-color: var(--sel-border);
+    box-shadow: 0 0 0 1px var(--sel-border);
+    opacity: 1;
+  }
+  .rchip.sel .rt { text-decoration: none; opacity: 1; }
+
+  /* 場タブ（コンパクト） */
+  .tabs .tab {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-direction: row;
+    gap: 3px;
+    min-height: 28px;
+    padding: 0 7px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    width: auto;
+  }
+  .tabs .tab .t-sub { margin-top: 0; font-size: 8.5px; }
+  .tabs .tab .live-dot { width: 5px; height: 5px; margin-right: 0; }
+  .tabs { padding: 2px 9px 6px; gap: 3px; }
+
+  /* 表示切替タブ */
+  .view-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+  .view-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.15;
+    cursor: pointer;
+    padding: 3px 4px;
+  }
+  @media (max-width: 400px) {
+    .view-tab { font-size: 10.5px; }
+  }
+  .view-tab .vt-sub {
+    font-size: 9px;
+    font-weight: 800;
+    opacity: 0.9;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .view-tabs + .ctl-row { padding-top: 0; padding-bottom: 6px; }
+  .view-tabs + .ctl-row .switch-btn,
+  .view-tabs + .ctl-row .official-link,
+  .view-tabs + .ctl-row .lock-btn { min-height: 31px; }
+  .view-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .view-tab:active { transform: scale(0.98); }
+  .view-tabs + .ctl-row { padding-top: 0; }
+
+  /* ===== インラインL3出馬表 ===== */
+  .inline-panel { margin-bottom: 14px; }
+  .inline-panel[hidden] { display: none; }
+  .ip-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .ip-head { padding: 8px 10px 7px; }
+  .ip-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .ip-title {
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1.35;
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 400px) {
+    .ip-title { font-size: 13px; }
+  }
+  .next-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    font-size: 10.5px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--sel-bg);
+    color: var(--sel-text);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .next-badge[hidden] { display: none; }
+  .ip-meta { margin-top: 2px; font-size: 11.5px; color: var(--muted); font-weight: 700; line-height: 1.4; }
+  .ip-ctl {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .ip-btn {
+    min-height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ip-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .ip-seg { margin-left: auto; }
+  .ip-fresh { margin-top: 6px; }
+  .ip-fresh:empty { display: none; }
+  .ip-note { margin: 6px 0 0; }
+  .ip-note[hidden] { display: none; }
+  .ip-formation { margin-top: 8px; }
+  .ip-formation[hidden] { display: none; }
+  .ip-formation .form-card { margin-bottom: 0; }
+  .ip-cards { padding: 8px 8px 2px; }
+
+  /* コンパクト縦表 */
+  .ct-hint {
+    padding: 5px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+    line-height: 1.4;
+  }
+  .ct-hint .rt { color: var(--redtop); font-weight: 900; }
+  .ct { border-top: 1px solid var(--border); }
+  .ct-head, .ct-row {
+    display: grid;
+    grid-template-columns: 24px 22px minmax(0, 1fr) 54px 34px 29px 29px;
+    align-items: center;
+    column-gap: 2px;
+  }
+  .ct-head {
+    padding: 5px 8px 5px;
+    font-size: 9.5px;
+    font-weight: 800;
+    color: var(--muted);
+    background: var(--surface-2);
+    letter-spacing: 0.02em;
+  }
+  .ct-head span { white-space: nowrap; }
+  .ct-head .c-num { font-size: 9px; }
+  .ct-head .c-name, .ct-row .c-name { padding-left: 3px; }
+  .ct-head .c-waku, .ct-head .c-num { text-align: center; }
+  .ct-head .c-idx, .ct-head .c-fol, .ct-head .c-l3 { text-align: right; }
+  .ct-item { border-bottom: 1px solid var(--border); }
+  .ct-item:last-child { border-bottom: none; }
+  .ct-row {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    padding: 6px 8px;
+    min-height: 44px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ct-row:active { background: var(--surface-2); }
+  .ct-item.open .ct-row { background: var(--surface-2); }
+  .c-waku { display: flex; justify-content: center; }
+  .c-waku .wnum {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 900;
+  }
+  .c-num {
+    text-align: center;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 12.5px;
+    font-weight: 900;
+  }
+  .c-name {
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    overflow: hidden;
+  }
+  .c-name .nm {
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .c-name .sx {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .c-jk {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .c-jk .jk {
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .c-jk .kg { font-size: 9px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .c-idx, .c-fol, .c-l3 {
+    text-align: right;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .c-idx { font-size: 12.5px; font-weight: 900; }
+  .c-idx.prov { font-size: 10.5px; }
+  .idx-prov {
+    font-size: 7.5px;
+    font-weight: 900;
+    vertical-align: 1px;
+    margin-right: 1px;
+  }
+  .c-idx.top, .c-fol.top, .c-l3.top {
+    color: var(--redtop);
+    font-weight: 900;
+    background: var(--redtop-soft);
+    border-radius: 5px;
+    padding: 2px 1px;
+  }
+  .ct-detail {
+    padding: 8px 10px 10px;
+    background: var(--surface-2);
+    border-top: 1px dashed var(--border);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .ct-detail[hidden] { display: none; }
+  .cd-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 5px;
+    align-items: center;
+  }
+  .cd-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .cd-grid b { color: var(--text); font-weight: 800; }
+  .cd-grid b.rt { color: var(--redtop); font-weight: 900; }
+  .cd-line {
+    margin-top: 5px;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .cd-line b { color: var(--text); font-weight: 800; }
+  .ct-detail .past-list li { font-size: 11px; }
+
+  /* ===== 買い目保存システム ===== */
+  .ip-btn.bet {
+    min-height: 40px;
+    padding: 0 12px;
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 900;
+  }
+  .ip-btn.bet[aria-expanded="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  @media (prefers-color-scheme: dark) { .ip-btn.bet[aria-expanded="true"] { color: #06211e; } }
+  .ip-btn.bet[hidden] { display: none; }
+  .ip-bet-summary { margin-top: 6px; }
+  .ip-bet-summary[hidden] { display: none; }
+  .ip-bet-summary button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 42px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--bet);
+    background: var(--bet-soft);
+    color: var(--bet-text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 900;
+    cursor: pointer;
+    text-align: left;
+  }
+  .ip-bet-summary .go { font-size: 11px; font-weight: 800; white-space: nowrap; opacity: 0.9; }
+  .ip-bet-summary button:active { transform: scale(0.99); }
+  .ip-betbar {
+    margin-top: 8px;
+    padding: 8px 9px 10px;
+    border: 1.5px solid var(--accent);
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .ip-betbar[hidden] { display: none; }
+  .bb-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .bb-title { font-size: 12.5px; font-weight: 900; }
+  .bb-close {
+    min-height: 36px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .bb-label { font-size: 10.5px; font-weight: 800; color: var(--muted); }
+  .bb-rec { font-size: 9.5px; font-weight: 700; color: var(--star); margin-left: 3px; }
+  .bb-types { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .bb-type {
+    min-height: 40px; padding: 0 9px; border-radius: 9px;
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .bb-type .rec { color: var(--star); font-size: 10px; margin-right: 2px; }
+  .bb-type.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 900; }
+  .bb-type:active { transform: scale(0.97); }
+  .bb-pad { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .bb-pad-btn {
+    width: 44px; height: 44px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; padding: 0;
+  }
+  .bb-pad-btn.on { background: var(--bet); border-color: var(--bet); color: #fff; }
+  @media (prefers-color-scheme: dark) { .bb-pad-btn.on { color: #052e16; } }
+  .bb-selrow { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+  .bb-sel {
+    flex: 1; min-width: 0; min-height: 42px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+    padding: 4px 7px; border-radius: 9px; border: 1px dashed var(--border);
+    background: var(--surface); font-size: 12px; font-weight: 800; line-height: 1.3;
+  }
+  .bb-sel .none { color: var(--muted); font-weight: 700; font-size: 11px; }
+  .bb-sel .sb {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 23px; height: 23px; padding: 0 4px; border-radius: 6px;
+    background: var(--bet-soft); color: var(--bet-text); border: 1px solid var(--bet);
+    font-size: 12px; font-weight: 900; line-height: 1;
+  }
+  .bb-sel .cnt { font-size: 10.5px; font-weight: 800; color: var(--muted); margin-left: 1px; }
+  .bb-mini {
+    flex-shrink: 0; min-height: 42px; padding: 0 10px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .bb-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; margin-top: 7px; flex-wrap: wrap; }
+  .bb-row[hidden] { display: none; }
+  .bb-stepper { display: inline-flex; align-items: center; gap: 4px; }
+  .bb-step {
+    width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-family: inherit;
+    font-size: 20px; font-weight: 900; line-height: 1; cursor: pointer; padding: 0;
+  }
+  .bb-step:active { transform: scale(0.95); }
+  .bb-num {
+    width: 80px; height: 44px; padding: 0 6px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 16px; font-weight: 900; text-align: right;
+  }
+  .bb-num:focus { outline: none; border-color: var(--accent); }
+  .bb-result {
+    margin-top: 7px; padding: 6px 9px 7px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+  }
+  .bb-res-main { font-size: 13.5px; font-weight: 800; line-height: 1.35; }
+  .bb-res-main b { font-size: 17px; font-weight: 900; }
+  .bb-res-main .bb-total { color: var(--accent); }
+  .bb-res-note { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 1px; line-height: 1.4; }
+  .bb-memo {
+    width: 100%; min-height: 44px; padding: 0 10px; margin-top: 7px;
+    border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 600;
+  }
+  .bb-memo:focus { outline: none; border-color: var(--accent); }
+  .bb-save {
+    width: 100%; min-height: 48px; margin-top: 8px;
+    border-radius: 12px; border: none; background: var(--bet); color: #fff;
+    font-family: inherit; font-size: 14px; font-weight: 900; cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) { .bb-save { color: #052e16; } }
+  .bb-save:disabled { opacity: 0.4; cursor: default; }
+  .bb-save:not(:disabled):active { transform: scale(0.99); }
+  .bb-hint { margin-top: 5px; font-size: 10.5px; color: var(--muted); font-weight: 700; line-height: 1.45; }
+  .bb-hint:empty { display: none; }
+
+  /* 出馬表：買い目モードの選択表示 */
+  .ct-hint.bet { background: var(--bet-soft); color: var(--bet-text); }
+  .ct-hint.bet b { font-weight: 900; }
+  .c-pick {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--muted); background: var(--surface);
+    color: #fff; font-size: 12px; font-weight: 900; line-height: 1;
+  }
+  .ct-item.sel .c-pick { background: var(--bet); border-color: var(--bet); }
+  .ct-item.sel .ct-row { background: var(--bet-soft); box-shadow: inset 3px 0 0 var(--bet); }
+  .ct-item.sel .c-num { color: var(--bet-text); }
+  .hc-pick {
+    flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--muted); background: var(--surface); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: 900; cursor: pointer; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .hc-pick.on { background: var(--bet); border-color: var(--bet); }
+  @media (prefers-color-scheme: dark) { .hc-pick.on { color: #052e16; } }
+  .hc.sel { border-color: var(--bet); box-shadow: 0 0 0 1px var(--bet); }
+
+  /* レースチップの保存済みバッジ */
+  .rchip .rbet {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px;
+    background: var(--bet); color: #fff;
+    font-size: 8.5px; font-weight: 900; line-height: 1;
+  }
+  @media (prefers-color-scheme: dark) { .rchip .rbet { color: #052e16; } }
+
+  /* ===== 買い目一覧ビュー ===== */
+  .bv-head {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 11px; box-shadow: var(--shadow); margin-bottom: 10px;
+  }
+  .bv-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .bv-title { font-size: 15px; font-weight: 900; margin: 0; }
+  .bv-date {
+    min-height: 44px; max-width: 100%; padding: 0 8px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 12px; font-weight: 800;
+  }
+  .bv-count { margin-top: 5px; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .bv-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
+  .bv-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px 6px; min-width: 0; }
+  .bv-stat .lb { display: block; font-size: 9.5px; font-weight: 800; color: var(--muted); line-height: 1.3; }
+  .bv-stat .val {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 18px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere;
+  }
+  .bv-stat .val.plus { color: var(--bet); }
+  .bv-stat .val.minus { color: var(--hot); }
+  @media (prefers-color-scheme: dark) { .bv-stat .val.plus { color: #4ade80; } }
+  .bv-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .bv-tool {
+    min-height: 44px; padding: 0 10px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  }
+  .bv-tool[hidden] { display: none; }
+  .bv-tool.danger { color: var(--hot); border-color: var(--hot); background: var(--hot-soft); }
+  .bv-confirm {
+    margin-top: 8px; padding: 8px 9px; border-radius: 10px;
+    border: 1.5px solid var(--hot); background: var(--hot-soft);
+    font-size: 12px; font-weight: 800; line-height: 1.5;
+  }
+  .bv-confirm[hidden] { display: none; }
+  .bv-confirm .row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .bv-confirm button {
+    flex: 1 1 120px; min-height: 44px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 12.5px; font-weight: 900; cursor: pointer;
+  }
+  .bv-confirm button.del { background: var(--hot); border-color: transparent; color: #fff; }
+  @media (prefers-color-scheme: dark) { .bv-confirm button.del { color: #2c1517; } }
+  .bv-race { margin-bottom: 12px; }
+  .bv-race-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 2px 8px; flex-wrap: wrap; padding: 4px 4px 5px;
+  }
+  .bv-race-name { font-size: 13px; font-weight: 900; min-width: 0; overflow-wrap: anywhere; }
+  .bv-race-meta { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .bv-bet {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
+    padding: 9px 10px 8px; margin-bottom: 7px; box-shadow: var(--shadow);
+  }
+  .bv-bet.purchased { border-left: 4px solid var(--bet); }
+  .bv-bet.hit { border-color: var(--bet); }
+  .bv-bet.miss { opacity: 0.88; }
+  .bv-bet-top { display: flex; align-items: center; gap: 5px 6px; flex-wrap: wrap; }
+  .bv-type {
+    font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
+    white-space: nowrap;
+  }
+  .bv-nums { font-size: 14.5px; font-weight: 900; letter-spacing: 0.01em; }
+  .bv-created {
+    margin-left: auto; font-size: 10px; color: var(--muted); font-weight: 700;
+    white-space: nowrap; font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+  .bv-calc-line { margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.4; }
+  .bv-calc-line b { font-weight: 900; font-size: 14px; }
+  .bv-memo-line { margin-top: 2px; font-size: 11.5px; color: var(--muted); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+  .bv-check-row { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: 3px; }
+  .bv-purchased {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+    padding: 0 6px 0 2px; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .bv-purchased input { width: 24px; height: 24px; accent-color: var(--bet); flex-shrink: 0; margin: 0; }
+  .bv-res-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .bv-res-label { font-size: 10.5px; font-weight: 800; color: var(--muted); }
+  .bv-res-btn {
+    min-height: 44px; padding: 0 11px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap;
+  }
+  .bv-res-btn.hit[aria-pressed="true"] { background: var(--bet); border-color: var(--bet); color: #fff; }
+  .bv-res-btn.miss[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+  @media (prefers-color-scheme: dark) {
+    .bv-res-btn.hit[aria-pressed="true"] { color: #052e16; }
+    .bv-res-btn.miss[aria-pressed="true"] { color: #2c1517; }
+  }
+  .bv-pay-row { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: 2px; }
+  .bv-pay-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; color: var(--muted); }
+  .bv-pay-input {
+    width: 110px; min-height: 44px; padding: 0 8px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--bg); color: var(--text);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 16px; font-weight: 900; text-align: right;
+  }
+  .bv-pay-input:focus { outline: none; border-color: var(--accent); }
+  .bv-pay-input:disabled { opacity: 0.4; }
+  .bv-pay-hint { font-size: 10px; font-weight: 700; color: var(--muted); }
+  .bv-rmemo {
+    width: 100%; min-height: 44px; margin-top: 3px; padding: 0 9px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 600;
+  }
+  .bv-rmemo:focus { outline: none; border-color: var(--accent); }
+  .bv-actions { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+  .bv-act {
+    flex: 1 1 96px; min-height: 44px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .bv-act.del { color: var(--hot); border-color: var(--hot); background: var(--hot-soft); }
+  .bv-del-confirm {
+    margin-top: 6px; padding: 7px 9px; border-radius: 10px;
+    border: 1.5px solid var(--hot); background: var(--hot-soft);
+    font-size: 12px; font-weight: 800; line-height: 1.45;
+  }
+  .bv-del-confirm .bv-actions { margin-top: 5px; }
+  .bv-empty {
+    text-align: center; padding: 22px 14px; color: var(--muted); font-size: 13px; font-weight: 700;
+    background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; line-height: 1.7;
+  }
+  .bv-empty b { color: var(--text); }
+  .bv-note { margin-top: 6px; font-size: 10.5px; color: var(--muted); line-height: 1.6; }
+
+  /* ダークモードの読みやすさ調整 */
+  @media (prefers-color-scheme: light) {
+    .tc-btn.spat {
+      background: #f3f4f6;
+      color: #111827;
+      border: 1px solid #cfd6e2;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+    .tc-btn.yt { background: #1f2633; color: #fff; border-color: #1f2633; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .fbadge.top { color: #1a0505; }
+    .live-tag { color: #2c1517; }
+    .tc-live-tag { color: #1a0505; }
+    .tc-subs .sub-chip.main { color: #1a0505; }
+    .rchip.next:not(.sel) { border-color: var(--next-yellow); color: var(--next-yellow); }
+    .tc-btn.spat { background: #f3f4f6; color: #111827; }
+    .tc-btn.yt { background: #232b3a; color: #f3f5f8; border-color: #3a4456; }
+  }
+</style>
+</head>
+<body class="booting">
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="pageTitle">地方競馬 ライブビューアー</h1>
+      <div class="top-sub" id="topSub">読み込み中…</div>
+    </div>
+    <div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="updated" id="updatedAt">更新 --:--</div>
+    </div>
+  </header>
+
+  <div class="banner" id="fileWarn" hidden>
+    ローカルファイル（file://）で開いています。YouTube側の制限で埋め込みが「エラー153」になることがあります。そのときは赤い「YouTubeアプリで開く」ボタンから見てください。
+  </div>
+  <div class="banner" id="staleWarn" hidden></div>
+
+  <section class="sticky topcard" id="stickyArea" aria-label="YouTubeプレーヤー">
+    <div class="tc-head">
+      <div class="tc-track-wrap">
+        <span class="tc-dot off" id="tcDot" aria-hidden="true"></span>
+        <span class="tc-track-name" id="tcTrackName">—</span>
+        <span class="tc-live-tag" id="tcLiveTag" hidden>LIVE</span>
+      </div>
+      <span class="tc-subs" id="pbSub"></span>
+      <a class="tc-btn spat" id="spat4Top" href="https://www.spat4.jp/" target="_blank" rel="noopener" aria-label="SPAT4（地方競馬公式投票・オッズ）を開く" title="SPAT4（地方競馬公式）">SPAT4 ↗</a>
+      <a class="tc-btn yt" id="openApp" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener" aria-label="YouTubeで開く">YouTube ↗</a>
+      <button class="tc-collapse" id="collapseBtn" type="button" aria-label="映像を隠す">映像を隠す</button>
+    </div>
+    <div class="tc-subline" id="tcSubline">読み込み中…</div>
+    <div class="player-frame">
+      <iframe id="ytFrame" title="YouTubeライブ" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+      <div class="empty-video" id="playerEmpty" hidden>
+        <div class="ev-title" id="evTitle">この場のYouTube配信は見つかりませんでした</div>
+        <div class="ev-sub" id="evSub">公式のライブページから確認できます</div>
+        <div class="ev-btns">
+          <a class="ev-btn red" id="evApp" href="#" target="_blank" rel="noopener">YouTubeアプリで開く</a>
+          <a class="ev-btn" id="evOfficial" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener">公式 地方競馬ライブ</a>
+        </div>
+      </div>
+    </div>
+    <div class="race-chips" id="raceChips" role="tablist" aria-label="レースを選ぶ"></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="場を選ぶ"></div>
+  </section>
+
+  <div class="view-tabs" role="tablist" aria-label="表示切替">
+    <button class="view-tab active" id="viewInline" type="button" role="tab" aria-selected="true" data-view="inline"><span class="vt-label">この場の出馬表</span></button>
+    <button class="view-tab" id="viewAll" type="button" role="tab" aria-selected="false" data-view="all"><span class="vt-label">全場タイムテーブル</span></button>
+    <button class="view-tab" id="viewBets" type="button" role="tab" aria-selected="false" data-view="bets"><span class="vt-label">買い目</span><span class="vt-sub" id="betsTabSub">0件</span></button>
+  </div>
+
+  <div class="ctl-row">
+    <button class="switch-btn" id="autoBtn" type="button" role="switch" aria-checked="false">
+      <span class="sw-track"><span class="sw-knob"></span></span>
+      <span class="sw-label">自動切替<small>発走3分前</small></span>
+      <span class="sw-state" id="autoState">OFF</span>
+    </button>
+    <a class="official-link" id="officialLink" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener" aria-label="公式 地方競馬ライブ" title="公式 地方競馬ライブ（全場）">公式ライブ</a>
+    <button class="lock-btn" id="lockBtn" type="button" hidden aria-label="画面をロックする">🔒 ロック</button>
+  </div>
+
+  <section class="inline-panel" id="inlinePanel" aria-label="L3指数出馬表">
+    <div class="ip-card">
+      <div class="ip-head">
+        <div class="ip-title-row">
+          <h2 class="ip-title" id="ipTitle">出馬表</h2>
+          <span class="next-badge" id="ipNextBadge" hidden>次レース</span>
+        </div>
+        <div class="ip-meta" id="ipMeta"></div>
+        <div class="ip-ctl">
+          <button class="ip-btn" id="ipFormationBtn" type="button" aria-expanded="false">予想隊列 ▾</button>
+          <button class="ip-btn bet" id="ipBetBtn" type="button" aria-expanded="false" hidden>買い目を作る</button>
+          <div class="seg ip-seg" role="group" aria-label="表示形式">
+            <button type="button" data-ip-mode="compact" class="on">コンパクト表</button>
+            <button type="button" data-ip-mode="cards">カード詳細</button>
+          </div>
+        </div>
+        <div class="ip-bet-summary" id="ipBetSummary" hidden></div>
+        <div class="ip-betbar" id="ipBetBar" hidden></div>
+        <div class="sheet-fresh ip-fresh" id="ipFresh"></div>
+        <div class="l3-note ip-note" id="ipNote" hidden></div>
+        <div class="ip-formation" id="ipFormation" hidden></div>
+      </div>
+      <div id="ipContent" class="ip-content"><div class="l3-loading">読み込み中…</div></div>
+    </div>
+  </section>
+
+  <section id="allView" hidden>
+    <section class="hero" id="hero">
+      <div class="hero-top">
+        <div class="hero-label" id="heroLabel">次に発走するレース</div>
+        <div class="countdown" id="heroCountdown">--:--</div>
+      </div>
+      <div class="hero-main">
+        <div class="hero-info">
+          <div class="hero-title" id="heroTitle">読み込み中…</div>
+          <div class="hero-sub" id="heroSub"></div>
+        </div>
+        <button class="hero-btn" id="heroBtn" type="button" hidden>映像を切替</button>
+      </div>
+    </section>
+
+    <div class="list-ctl">
+      <div class="section-title" id="listTitle">レース一覧</div>
+      <div class="list-toggles">
+        <button class="toggle-btn on" id="toggleUpcoming" type="button">これからのみ</button>
+        <button class="toggle-btn star" id="toggleStar" type="button" aria-pressed="false">★ 気になる</button>
+      </div>
+    </div>
+    <div class="list" id="raceList">
+      <div class="empty" id="loadingBox">データを読み込み中…</div>
+    </div>
+  </section>
+
+  <section id="betsView" hidden aria-label="買い目一覧">
+    <div class="bv-head">
+      <div class="bv-title-row">
+        <h2 class="bv-title">買い目一覧</h2>
+        <select id="bvDate" class="bv-date" aria-label="日付を選ぶ"></select>
+      </div>
+      <div class="bv-count" id="bvCount"></div>
+      <div class="bv-stats" id="bvStats"></div>
+      <div class="bv-tools">
+        <button type="button" class="bv-tool" id="bvExport">JSONエクスポート</button>
+        <button type="button" class="bv-tool" id="bvImportBtn">JSONインポート</button>
+        <input type="file" id="bvImportFile" accept="application/json,.json" hidden>
+        <button type="button" class="bv-tool danger" id="bvClearDate">この日をまとめて削除</button>
+      </div>
+      <div class="bv-confirm" id="bvClearConfirm" hidden></div>
+    </div>
+    <div id="bvList" class="bv-list"></div>
+    <div class="bv-note">※この端末のブラウザに保存されます（他端末や知り合いとは自動共有されません）。JSONエクスポートでバックアップ・端末移行ができます。</div>
+  </section>
+
+  <div class="foot-links">
+    <a class="foot-btn red" id="footApp" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener">YouTubeアプリで開く</a>
+    <a class="foot-btn" href="https://www.keiba.go.jp/live/" target="_blank" rel="noopener">公式 地方競馬ライブ（全場）</a>
+    <a class="foot-btn" id="footSpat4" href="https://www.spat4.jp/" target="_blank" rel="noopener">SPAT4（投票・オッズ）</a>
+  </div>
+
+  <div class="foot-note" id="footNote"></div>
+</div>
+
+<section class="sheet" id="l3Sheet" hidden role="dialog" aria-modal="true" aria-labelledby="l3Title">
+  <header class="sheet-head">
+    <div class="sheet-top">
+      <button class="sheet-close" id="l3Close" type="button">✕ 閉じる</button>
+      <div class="sheet-title-wrap">
+        <div class="sheet-title" id="l3Title">L3指数出馬表</div>
+        <div class="sheet-sub" id="l3Sub"></div>
+      </div>
+      <a class="sheet-spat4" id="l3Spat4" href="https://www.spat4.jp/" target="_blank" rel="noopener" aria-label="SPAT4を開く">SPAT4↗</a>
+    </div>
+    <div class="sheet-fresh" id="l3Fresh"></div>
+  </header>
+  <div class="sheet-body" id="l3Body">
+    <div class="sheet-body-inner" id="l3BodyInner"></div>
+  </div>
+</section>
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gateForm" autocomplete="off">
+    <div class="gate-icon" aria-hidden="true">🔒</div>
+    <h2 class="gate-title">合言葉を入力</h2>
+    <p class="gate-sub">このページは合言葉でロックされています。<br>解除するとレース一覧・ライブ映像・L3指数出馬表が表示されます。</p>
+    <div class="gate-field">
+      <input id="gatePass" name="pass" type="password" placeholder="合言葉" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="合言葉">
+      <button class="gate-eye" id="gateEye" type="button" aria-label="合言葉を表示">表示</button>
+    </div>
+    <label class="gate-remember"><input type="checkbox" id="gateRemember"> この端末に記憶する（このブラウザに保存）</label>
+    <div class="gate-err" id="gateErr" role="alert"></div>
+    <button class="gate-btn" id="gateSubmit" type="submit">解除する</button>
+    <div class="gate-note">合言葉はサーバーに送信されません。この端末のブラウザ内（Web Crypto API）で復号します。</div>
+  </form>
+</div>
+<div class="boot" id="boot">読み込み中…</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================================
+   地方競馬 ライブビューアー（毎日自動更新 / GitHub Pages 用 静的1ページ）
+   - data/today.json を fetch して表示（ビルド不要）
+   - 毎日 07:30 / 10:30 / 14:35 JST に GitHub Actions が today.json を更新
+   ========================================================================= */
+const OFFICIAL_LIVE_URL = "https://www.keiba.go.jp/live/";
+const SPAT4_URL = "https://www.spat4.jp/";
+const DATA_URL = "data/today.json";
+const AUTH_URL = "data/auth.json";
+
+const ST_TRACK = "narlive_track";
+const ST_AUTO = "narlive_auto";
+const ST_UPCOMING = "narlive_upcoming";
+const ST_STAR_ONLY = "narlive_star_only";
+const ST_FAVS = "narlive_favs_v1";
+const ST_FIRED = "narlive_fired_v1";
+const ST_KEY = "narlive_key_v1";      // 合言葉ロック解除時に導出した鍵（記憶チェック時のみ保存）
+const ST_VIEW = "narlive_view_v1";    // inline=この場の出馬表 / all=全場タイムテーブル / bets=買い目一覧
+const ST_BETS = "narlive_bets_v1";    // 買い目保存（この端末の localStorage のみ）
+
+const FORM_CLASS = { "絶好調": "f-excellent", "好調": "f-good", "普通": "f-normal", "不調": "f-bad", "絶不調": "f-awful", "不明": "f-unknown" };
+
+const TRACK_COLORS = {
+  obihiro: "#b45309", monbetsu: "#0369a1", morioka: "#0d9488", mizusawa: "#b45309",
+  urawa: "#dc2626", funabashi: "#1d4ed8", oi: "#1d4ed8", kawasaki: "#7c3aed",
+  kanazawa: "#0e7490", kasamatsu: "#15803d", nagoya: "#a21caf", sonoda: "#7c3aed",
+  himeji: "#be185d", kochi: "#047857", saga: "#c2410c"
+};
+
+/* ---- state ---- */
+let DATA = null;
+let RACES = [];            // flattened & sorted
+let TRACK_ORDER = [];      // racing tracks (from data.track_order)
+let TRACKS = {};           // name -> track record
+let TRACK_LAST_R = {};     // name -> max r
+let currentTrack = null;
+let currentSub = null;
+let currentVideoId = null;
+let autoSwitch = localStorage.getItem(ST_AUTO) === "1";
+let onlyUpcoming = sessionStorage.getItem(ST_UPCOMING) !== "0";
+let onlyStar = localStorage.getItem(ST_STAR_ONLY) === "1";
+let favs = new Set();
+let fired = new Set();
+let compact = false;
+let lastListKey = "";
+let lastMinKey = -1;
+let toastTimer = null;
+let dataError = null;
+
+/* ---- 合言葉ロック（AES-256-GCM / Web Crypto API） ---- */
+let AUTH = null;           // data/auth.json（暗号化が有効なときだけ入る）
+let CRYPTO_KEY = null;     // 復号用 AES-GCM 鍵（ブラウザのメモリのみ）
+let RAW_KEY_B64 = null;
+let UNLOCKED = false;
+
+/* ---- L3指数出馬表 ---- */
+let L3 = null;             // data/l3/{date}.json の中身
+let L3_DATE = null;
+let L3_PROMISE = null;
+let L3_OPEN = null;        // { track, r }
+let L3_SORT = "num";       // num=馬番順 / idx=指数順
+
+/* ---- インライン出馬表・ビュー切替 ---- */
+let selectedR = null;          // 現在選択中のレース番号（currentTrack 内）
+let selAuto = true;            // true=次のレースに自動追従 / false=ユーザーが手動選択
+let viewMode = "inline";       // inline=この場の出馬表 / all=全場タイムテーブル
+let ipMode = "compact";        // compact=縦表 / cards=カード詳細
+let ipExpanded = null;         // 詳細展開中の馬番
+let ipFormationOpen = false;   // 予想隊列を開いているか
+let ipToken = 0;               // 非同期描画の古い結果を捨てるトークン
+let ipLoadingRace = null;      // 読み込み中のレースID
+
+/* ---- 買い目保存システム ---- */
+const BET_TYPES = [
+  { key: "wide_box",     label: "ワイドBOX", rec: true, min: 2, fixed: 0, how: "nC2" },
+  { key: "win",          label: "単勝",                min: 1, fixed: 0, how: "n" },
+  { key: "place",        label: "複勝",                min: 1, fixed: 0, how: "n" },
+  { key: "quinella_box", label: "馬連BOX",             min: 2, fixed: 0, how: "nC2" },
+  { key: "quinella",     label: "馬連",                min: 2, fixed: 2, how: "one" },
+  { key: "wide",         label: "ワイド",              min: 2, fixed: 2, how: "one" },
+  { key: "trio_box",     label: "3連複BOX",            min: 3, fixed: 0, how: "nC3" },
+  { key: "trifecta",     label: "3連単",               min: 3, fixed: 3, how: "one" },
+  { key: "memo",         label: "自由メモ",            min: 0, fixed: 0, how: "manual" }
+];
+let BETS = [];                  // 保存済み買い目の配列（localStorage: narlive_bets_v1）
+let betMode = false;            // 出馬表内「買い目を作る」モード
+let betType = "wide_box";       // 選択中の券種
+let betSel = [];                // 選択中の馬番（タップ順。3連単はこの順が着順）
+let betUnit = 100;              // 1点金額（100円単位）
+let betMemo = "";               // 買い目メモ
+let betMemoPoints = 1;          // 自由メモの点数
+let betBarKey = "";             // ビルダーが対象にしているレース（date|track|r）
+let betListDate = null;         // 買い目一覧で選択中の日付（null=今日）
+let betDelConfirmId = null;     // 1件削除のインライン確認中ID
+let betClearConfirmDate = null; // 日付まとめて削除のインライン確認中date
+
+/* ---- helpers ---- */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function pad(n) { return String(n).padStart(2, "0"); }
+function todayJstStr() {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return p; // YYYY-MM-DD
+}
+function nowJst() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+  }).formatToParts(new Date());
+  const h = Number(parts.find(p => p.type === "hour").value);
+  const m = Number(parts.find(p => p.type === "minute").value);
+  const s = Number(parts.find(p => p.type === "second").value);
+  return { h, m, s, total: h * 3600 + m * 60 + s };
+}
+function colorOf(track) {
+  const t = TRACKS[track];
+  return (t && TRACK_COLORS[t.slug]) || "#5a6472";
+}
+function trackStatusOf(track) {
+  const t = TRACKS[track];
+  if (!t) return { status: "none", text: "—" };
+  if (t.status === "live") return { status: "live", text: "LIVE" };
+  if (t.status === "upcoming") return { status: "upcoming", text: (t.start_time ? t.start_time + "〜" : "予定") };
+  if (t.ended) return { status: "ended", text: "終了" };
+  if (!t.racing) return { status: "none", text: "—" };
+  return { status: "none", text: "配信なし" };
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3600);
+}
+function loadFavs(dateStr) {
+  const s = new Set();
+  try {
+    const arr = JSON.parse(localStorage.getItem(ST_FAVS) || "[]");
+    if (Array.isArray(arr)) arr.forEach(k => { if (typeof k === "string" && k.startsWith(dateStr + "|")) s.add(k); });
+  } catch (e) {}
+  return s;
+}
+function saveFavs() {
+  try { localStorage.setItem(ST_FAVS, JSON.stringify(Array.from(favs))); } catch (e) {}
+}
+function loadFired(dateStr) {
+  const s = new Set();
+  try {
+    const arr = JSON.parse(sessionStorage.getItem(ST_FIRED) || "[]");
+    if (Array.isArray(arr)) arr.forEach(k => { if (typeof k === "string" && k.startsWith(dateStr + "|")) s.add(k); });
+  } catch (e) {}
+  return s;
+}
+function saveFired() {
+  try { sessionStorage.setItem(ST_FIRED, JSON.stringify(Array.from(fired))); } catch (e) {}
+}
+
+/* ---- 合言葉ロック：暗号ヘルパー（Web Crypto API） ---- */
+function b64ToBuf(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bufToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+async function pbkdf2Bits(passcode, saltB64, iterations) {
+  if (!(window.crypto && window.crypto.subtle)) throw new Error("このブラウザは Web Crypto API に対応していません（https で開いてください）");
+  const enc = new TextEncoder();
+  const km = await crypto.subtle.importKey("raw", enc.encode(passcode), "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: b64ToBuf(saltB64), iterations: iterations, hash: "SHA-256" }, km, 256
+  );
+}
+function importAesKey(rawBits) {
+  return crypto.subtle.importKey("raw", rawBits, { name: "AES-GCM" }, false, ["decrypt"]);
+}
+async function fetchJson(url) {
+  const res = await fetch(url + (url.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+async function fetchAuth() {
+  try {
+    const res = await fetch(AUTH_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return null;
+    const j = await res.json();
+    if (j && j.enabled && Array.isArray(j.files) && j.salt) return j;
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+function authFile(key) {
+  if (!AUTH || !Array.isArray(AUTH.files)) return null;
+  return AUTH.files.find(f => f.key === key) || null;
+}
+async function decryptEnvelope(env, path) {
+  if (!env || !env.iv || !env.ct) throw new Error("暗号化ファイルの形式が不正です");
+  if (env.alg && env.alg !== "AES-256-GCM") throw new Error("未対応の暗号方式です");
+  const pt = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: b64ToBuf(env.iv), additionalData: new TextEncoder().encode(path) },
+    CRYPTO_KEY, b64ToBuf(env.ct)
+  );
+  return new TextDecoder("utf-8").decode(pt);
+}
+async function fetchAndDecrypt(key) {
+  const ent = authFile(key);
+  if (!ent) throw new Error("データ " + key + " が見つかりません");
+  const env = await fetchJson("data/" + ent.path);
+  const text = await decryptEnvelope(env, ent.path);
+  return JSON.parse(text);
+}
+function clearStoredKey() { try { localStorage.removeItem(ST_KEY); } catch (e) {} }
+function loadStoredKey() { try { return localStorage.getItem(ST_KEY) || null; } catch (e) { return null; } }
+
+async function unlockWithBits(rawBits, remember) {
+  CRYPTO_KEY = await importAesKey(rawBits);
+  const today = await fetchAndDecrypt("today");
+  if (!today || !today.tracks) throw new Error("today.json の形式が不正です");
+  UNLOCKED = true;
+  RAW_KEY_B64 = bufToB64(rawBits);
+  if (remember) { try { localStorage.setItem(ST_KEY, RAW_KEY_B64); } catch (e) {} }
+  else clearStoredKey();
+  return today;
+}
+
+/* ---- data loading ---- */
+async function loadData(initial) {
+  if (AUTH && !UNLOCKED) return;
+  try {
+    let json;
+    if (AUTH) {
+      json = await fetchAndDecrypt("today");
+      if (!json || !json.tracks) throw new Error("today.json の形式が不正です");
+    } else {
+      const res = await fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      json = await res.json();
+      if (!json || !json.tracks) throw new Error("today.json の形式が不正です");
+    }
+    const changed = !DATA || DATA.generated_at !== json.generated_at || DATA.date !== json.date;
+    if (initial || changed) {
+      if (DATA && DATA.date !== json.date) resetL3();
+      applyData(json, initial);
+    }
+    dataError = null;
+    if (!initial && changed) showToast("データを更新しました（" + (json.updated_at || "") + " 時点）");
+  } catch (e) {
+    if (AUTH && !UNLOCKED) return;
+    if (AUTH && e && e.name === "OperationError") {
+      // 保存した鍵で復号できなくなった（合言葉変更など）→ ロック画面に戻す
+      lockApp(false);
+      document.getElementById("gateErr").textContent = "保存された解除情報が一致しません。合言葉を入れ直してください。";
+      return;
+    }
+    dataError = e;
+    if (initial) renderLoadError(e);
+    console.error("today.json load failed:", e);
+  }
+}
+
+function applyData(json, initial) {
+  const prevDate = DATA ? DATA.date : null;
+  DATA = json;
+  TRACKS = json.tracks || {};
+  TRACK_ORDER = (json.track_order || []).filter(t => TRACKS[t]);
+  TRACK_LAST_R = {};
+  RACES = [];
+  TRACK_ORDER.forEach(t => {
+    const tr = TRACKS[t];
+    (tr.races || []).forEach(r => {
+      const race = Object.assign({}, r, {
+        track: t, slug: tr.slug, id: r.id || (t + "_" + r.r),
+        ts: (r.mins != null ? r.mins : 0) * 60
+      });
+      RACES.push(race);
+      TRACK_LAST_R[t] = Math.max(TRACK_LAST_R[t] || 0, r.r);
+    });
+  });
+  RACES.sort((a, b) => (a.mins - b.mins) || (a.r - b.r));
+
+  favs = loadFavs(DATA.date);
+  fired = loadFired(DATA.date);
+
+  // header / footer
+  document.title = (DATA.date_label || DATA.date) + " 地方競馬ライブ";
+  document.getElementById("topSub").textContent =
+    (DATA.date_label || DATA.date) + "・" + (TRACK_ORDER.length ? TRACK_ORDER.length + "場・" : "") + "全" + (DATA.total_races || RACES.length) + "レース";
+  document.getElementById("updatedAt").textContent = "更新 " + (DATA.updated_at || "--:--");
+  renderFootNote();
+  syncStaleBanner();
+
+  if (prevDate && prevDate !== DATA.date) {
+    betListDate = null;
+    betDelConfirmId = null;
+    betClearConfirmDate = null;
+  }
+  updateBetsTabSub();
+  if (viewMode === "bets") renderBetsView();
+
+  if (!TRACK_ORDER.length) {
+    currentTrack = null; currentSub = null; currentVideoId = null;
+    renderAllEmpty();
+    lastListKey = "";
+    lastMinKey = -1;
+    return;
+  }
+
+  // current track
+  const stored = localStorage.getItem(ST_TRACK);
+  const now = nowJst();
+  const nextRace = RACES.find(r => r.ts >= now.total - 60);
+  if (initial || !currentTrack || !TRACK_ORDER.includes(currentTrack)) {
+    if (stored && TRACK_ORDER.includes(stored)) currentTrack = stored;
+    else if (nextRace) currentTrack = nextRace.track;
+    else currentTrack = TRACK_ORDER[0];
+    currentSub = null;
+    currentVideoId = null;
+    setSource(currentTrack, null, { autoplay: false, force: true });
+  } else {
+    // 定期リフレッシュ: 同じ動画なら iframe を読み直さない
+    if (currentSub && !((TRACKS[currentTrack].sub_streams || []).some(s => s.video_id === currentSub))) currentSub = null;
+    setSource(currentTrack, currentSub, { autoplay: false });
+  }
+  if (!selectedR || !RACES.some(r => r.track === currentTrack && r.r === selectedR)) {
+    resetSelectionForTrack(currentTrack);
+    renderRaceChips(nowJst());
+    renderInline();
+  } else {
+    renderInline();
+  }
+  lastListKey = "";
+  lastMinKey = -1;
+  tick();
+}
+
+function renderLoadError(e) {
+  document.getElementById("topSub").textContent = "データを読み込めませんでした";
+  const list = document.getElementById("raceList");
+  list.innerHTML = '<div class="empty">today.json を読み込めませんでした。<br>' +
+    '<span style="font-size:12px">' + esc(String(e && e.message ? e.message : e)) + '</span><br>' +
+    '<span style="font-size:12px">通信環境を確認して再試行してください。公式ライブは下のボタンから開けます。</span><br>' +
+    '<button class="retry-btn" type="button" onclick="loadData(false)">再読み込み</button></div>';
+  document.getElementById("heroTitle").textContent = "—";
+  document.getElementById("heroCountdown").textContent = "--:--";
+  document.getElementById("heroSub").textContent = "";
+  document.getElementById("heroBtn").hidden = true;
+  const ipc = document.getElementById("ipContent");
+  if (ipc) ipc.innerHTML = '<div class="l3-loading">today.json を読み込めませんでした。</div>';
+}
+
+function renderAllEmpty() {
+  document.getElementById("tabs").innerHTML = "";
+  document.getElementById("raceChips").innerHTML = "";
+  document.getElementById("tcTrackName").textContent = "本日の開催はありません";
+  document.getElementById("tcLiveTag").hidden = true;
+  document.getElementById("tcDot").className = "tc-dot off";
+  document.getElementById("pbSub").innerHTML = "";
+  document.getElementById("tcSubline").textContent = "本日の地方競馬（NAR）開催はありません";
+  selectedR = null;
+  document.getElementById("ipTitle").textContent = "出馬表";
+  document.getElementById("ipMeta").textContent = "";
+  document.getElementById("ipFresh").innerHTML = "";
+  document.getElementById("ipNote").hidden = true;
+  document.getElementById("ipFormation").hidden = true;
+  document.getElementById("ipNextBadge").hidden = true;
+  document.getElementById("ipContent").innerHTML = '<div class="l3-loading">本日の開催はありません。</div>';
+  const heroBtn = document.getElementById("heroBtn");
+  heroBtn.hidden = true;
+  document.getElementById("listTitle").textContent = "レース一覧";
+  document.getElementById("raceList").innerHTML = '<div class="empty">本日の地方競馬（NAR）開催はありません。<br>データは毎日 07:30 に自動更新されます。</div>';
+  showEmptyVideo("本日の地方競馬開催はありません", "公式 地方競馬ライブから他場の配信を確認できます", null);
+  updateHero(nowJst());
+}
+
+function syncStaleBanner() {
+  const el = document.getElementById("staleWarn");
+  if (!DATA) { el.hidden = true; return; }
+  if (DATA.date !== todayJstStr()) {
+    el.hidden = false;
+    el.innerHTML = "表示中のデータは <b>" + esc(DATA.date_label || DATA.date) + "</b> のものです。本日分は毎朝 7:30 ごろに自動更新されます（手動更新も可能）。";
+  } else {
+    el.hidden = true;
+  }
+}
+
+function renderFootNote() {
+  const el = document.getElementById("footNote");
+  if (!DATA) { el.innerHTML = ""; return; }
+  const lines = [];
+  TRACK_ORDER.forEach(t => {
+    const tr = TRACKS[t];
+    const st = trackStatusOf(t);
+    let s = "・" + esc(t) + " → ";
+    if (tr.video_id) {
+      s += "「" + esc(tr.title || "") + "」";
+      if (st.status === "live") s += "（LIVE配信中）";
+      else if (st.status === "upcoming") s += "（" + esc(tr.start_time ? tr.start_time + "配信開始予定" : "配信予定") + "）";
+      else if (tr.ended) s += "（本日分は配信終了）";
+      if (tr.sub_streams && tr.sub_streams.length) {
+        s += " / サブ「" + tr.sub_streams.map(x => esc(x.label.replace(/^サブ: /, ""))).join("」「") + "」";
+      }
+    } else {
+      s += "YouTubeライブ配信は見つかりませんでした（公式ライブで確認）";
+    }
+    lines.push("<p>" + s + "</p>");
+  });
+  const notRacing = Object.keys(TRACKS).filter(t => !TRACK_ORDER.includes(t));
+  let html = "<p><b>本日の配信（" + esc(DATA.updated_at || "") + " 時点で確認）</b></p>" + lines.join("");
+  if (notRacing.length) {
+    html += "<p>本日開催なし: " + notRacing.map(esc).join("・") + "</p>";
+  }
+  html += "<p>データ更新: " + esc(DATA.date_label || DATA.date) + " " + esc(DATA.updated_at || "") + "（" + esc(DATA.next_update_hint || "毎日自動更新") + "）</p>";
+  html += "<p>※発走時刻・レース名は地方競馬全国協会の発表値です。変更・取消は主催者公式でご確認ください。</p>";
+  html += "<p>※配信はタイムラグがあります。馬券購入は余裕をもって。</p>";
+  html += "<p>※埋め込み再生ができないときは各行の「↗アプリ」または赤い「YouTubeアプリで開く」から。</p>";
+  html += "<p>※データのあるレースは各行の赤い「L3 出馬表」ボタンからL3指数出馬表（総合指数・追走指数・L3・予想隊列・想定ペース）を開けます。予想隊列・想定ペースは脚質・4角位置率・追走指数からの推定です。</p>";
+  el.innerHTML = html;
+}
+
+/* ---- player ---- */
+function showEmptyVideo(title, sub, track) {
+  const iframe = document.getElementById("ytFrame");
+  iframe.hidden = true;
+  iframe.removeAttribute("src");
+  const box = document.getElementById("playerEmpty");
+  box.hidden = false;
+  document.getElementById("evTitle").textContent = title;
+  document.getElementById("evSub").textContent = sub;
+  const app = document.getElementById("evApp");
+  const t = track ? TRACKS[track] : null;
+  app.href = t ? (t.video_id ? "https://www.youtube.com/watch?v=" + t.video_id : (t.live_url || t.channel_url || OFFICIAL_LIVE_URL)) : OFFICIAL_LIVE_URL;
+  if (t && !t.video_id) app.textContent = "YouTubeチャンネルのライブページ";
+  else app.textContent = "YouTubeアプリで開く";
+  document.getElementById("evOfficial").href = OFFICIAL_LIVE_URL;
+}
+function hideEmptyVideo() {
+  document.getElementById("playerEmpty").hidden = true;
+}
+
+function setSource(track, subId, opts) {
+  opts = opts || {};
+  const t = TRACKS[track];
+  if (!t) return;
+  let vid = null, item = null;
+  if (subId) {
+    item = (t.sub_streams || []).find(s => s.video_id === subId) || null;
+    vid = item ? item.video_id : null;
+  } else {
+    vid = t.video_id || null;
+  }
+  const prevTrack = currentTrack;
+  const same = currentTrack === track && (currentSub || null) === (subId || null);
+  currentTrack = track;
+  currentSub = subId || null;
+
+  if (!same || opts.force || currentVideoId !== vid) {
+    const prevVid = currentVideoId;
+    currentVideoId = vid;
+    if (vid) {
+      if (prevVid !== vid || opts.force || opts.autoplay) {
+        const url = "https://www.youtube.com/embed/" + vid + "?playsinline=1&rel=0&hl=ja" + (opts.autoplay ? "&autoplay=1" : "");
+        const iframe = document.getElementById("ytFrame");
+        iframe.hidden = false;
+        hideEmptyVideo();
+        if (iframe.getAttribute("src") !== url) iframe.src = url;
+      }
+    } else {
+      // 動画なし（配信未検出 or 終了）
+      if (t.ended && t.video_id) {
+        // 終了していてもアーカイブは残っている
+        const url = "https://www.youtube.com/embed/" + t.video_id + "?playsinline=1&rel=0&hl=ja";
+        const iframe = document.getElementById("ytFrame");
+        iframe.hidden = false; hideEmptyVideo();
+        if (iframe.getAttribute("src") !== url) iframe.src = url;
+        currentVideoId = t.video_id;
+      } else {
+        showEmptyVideo(
+          t.racing ? (track + "のYouTubeライブ配信は見つかりませんでした") : (track + "は本日開催なし"),
+          t.racing ? "公式のライブページから確認できます（配信が始まると次の自動更新で反映されます）" : "本日はこの場の開催がありません",
+          track
+        );
+      }
+    }
+    try { localStorage.setItem(ST_TRACK, track); } catch (e) {}
+  }
+  if (prevTrack !== track) {
+    resetSelectionForTrack(track);
+  }
+  if (opts.expand && compact) setCompact(false);
+  updatePlayerUI();
+  if (prevTrack !== track) renderInline();
+  if (opts.scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+  lastListKey = "";
+}
+
+function trackRacesOf(track) {
+  return RACES.filter(r => r.track === track).sort((a, b) => a.r - b.r);
+}
+function trackNextRace(track, now) {
+  const n = now || nowJst();
+  return trackRacesOf(track).find(r => r.ts >= n.total - 120) || null;
+}
+function resetSelectionForTrack(track) {
+  const tn = trackNextRace(track);
+  const list = trackRacesOf(track);
+  selectedR = tn ? tn.r : (list.length ? list[list.length - 1].r : null);
+  selAuto = true;
+  ipExpanded = null;
+  ipFormationOpen = false;
+}
+function scrollToInline() {
+  const stickyH = document.getElementById("stickyArea").offsetHeight;
+  const el = document.getElementById("inlinePanel");
+  const top = el.getBoundingClientRect().top + window.scrollY - stickyH - 6;
+  if (window.scrollY < top - 4) window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
+function updateTopSubline(now) {
+  const el = document.getElementById("tcSubline");
+  if (!el) return;
+  if (!DATA || !currentTrack) { el.textContent = "—"; return; }
+  const race = selectedR != null ? RACES.find(r => r.track === currentTrack && r.r === selectedR) : null;
+  if (!race) { el.textContent = currentTrack + " —"; return; }
+  const n = now || nowJst();
+  const diff = race.ts - n.total;
+  let cd;
+  if (diff > 0) {
+    if (diff < 3600) cd = "あと" + Math.ceil(diff / 60) + "分";
+    else {
+      const h = Math.floor(diff / 3600), m = Math.ceil((diff % 3600) / 60);
+      cd = "あと" + h + "時間" + (m ? m + "分" : "");
+    }
+  } else if (diff >= -120) cd = "発走！";
+  else cd = "発走済み";
+  el.innerHTML = '<b>' + esc(race.r + "R " + (race.time || "")) + '</b> ' + esc(race.name || "") + ' <span class="cd">・' + esc(cd) + '</span>';
+  const nb = document.getElementById("ipNextBadge");
+  if (nb) { const tn = trackNextRace(currentTrack, n); nb.hidden = !(tn && race.id === tn.id); }
+}
+function renderRaceChips(now) {
+  const el = document.getElementById("raceChips");
+  if (!el) return;
+  if (!DATA || !currentTrack) { el.innerHTML = ""; return; }
+  const races = trackRacesOf(currentTrack);
+  if (!races.length) { el.innerHTML = ""; return; }
+  const n = now || nowJst();
+  const next = trackNextRace(currentTrack, n);
+  el.innerHTML = races.map(r => {
+    let cls = "rchip";
+    if (r.ts < n.total - 120) cls += " past";
+    if (next && r.id === next.id) cls += " next";
+    if (r.r === selectedR) cls += " sel";
+    const nb = betCountFor(DATA.date, currentTrack, r.r);
+    return '<button class="' + cls + '" type="button" role="tab" aria-selected="' + (r.r === selectedR) + '" data-r="' + r.r + '"><b>' + r.r + 'R</b><span class="rt">' + esc(r.time || "") + '</span>' +
+      (nb ? '<span class="rbet" aria-label="保存済み' + nb + '件">' + nb + '</span>' : '') + '</button>';
+  }).join("");
+  syncScrollPadding();
+}
+
+function updatePlayerUI() {
+  const t = TRACKS[currentTrack];
+  if (!t) return;
+  const st = trackStatusOf(currentTrack);
+  document.getElementById("tcTrackName").textContent = currentTrack;
+  const dot = document.getElementById("tcDot");
+  dot.className = "tc-dot " + (st.status === "live" ? "live" : (st.status === "upcoming" ? "up" : "off"));
+  const tag = document.getElementById("tcLiveTag");
+  if (st.status === "live") { tag.hidden = true; tag.textContent = ""; }
+  else if (st.status === "upcoming") { tag.hidden = false; tag.textContent = "予定"; tag.className = "tc-live-tag up"; }
+  else if (st.status === "ended") { tag.hidden = false; tag.textContent = "終了"; tag.className = "tc-live-tag up"; }
+  else { tag.hidden = true; tag.textContent = ""; }
+
+  let subHtml = "";
+  const subs = t.sub_streams || [];
+  if (subs.length) {
+    const mainActive = !currentSub;
+    subHtml += '<button class="sub-chip main' + (mainActive ? " active" : "") + '" type="button" data-sub="__main__" aria-pressed="' + mainActive + '">メイン</button>';
+    subs.forEach(s => {
+      const active = currentSub === s.video_id;
+      const lab = (s.label || "サブ").replace(/^サブ: /, "");
+      subHtml += '<button class="sub-chip' + (active ? " active" : "") + '" type="button" data-sub="' + esc(s.video_id) + '" aria-pressed="' + active + '">' + esc(lab) + '</button>';
+    });
+  }
+  document.getElementById("pbSub").innerHTML = subHtml;
+
+  const vid = currentVideoId || t.video_id;
+  const openHref = vid ? ("https://www.youtube.com/watch?v=" + vid) : (t.live_url || t.channel_url || OFFICIAL_LIVE_URL);
+  document.getElementById("openApp").href = openHref;
+  document.getElementById("footApp").href = openHref;
+  updateTopSubline(nowJst());
+  renderTabs();
+  renderRaceChips(nowJst());
+}
+
+function renderTabs() {
+  const el = document.getElementById("tabs");
+  if (!TRACK_ORDER.length) { el.innerHTML = ""; return; }
+  el.innerHTML = TRACK_ORDER.map(k => {
+    const t = TRACKS[k];
+    const st = trackStatusOf(k);
+    const active = k === currentTrack;
+    const col = colorOf(k);
+    const sub = st.status === "live"
+      ? '<span class="live-dot"></span>'
+      : (st.status === "upcoming" ? esc(st.text) : (st.status === "ended" ? "終了" : ""));
+    return '<button class="tab' + (active ? " active" : "") + '" style="--tc:' + col + '" data-track="' + esc(k) + '" type="button" role="tab" aria-selected="' + active + '" title="' + esc(k + "・" + st.text) + '">' +
+      '<span class="t-name">' + esc(k) + '</span>' + (sub ? '<span class="t-sub">' + sub + '</span>' : '') + '</button>';
+  }).join("");
+}
+
+function setCompact(v) {
+  compact = v;
+  document.body.classList.toggle("compact", compact);
+  document.getElementById("collapseBtn").textContent = compact ? "映像を表示" : "映像を隠す";
+  syncScrollPadding();
+}
+function syncScrollPadding() {
+  const h = document.getElementById("stickyArea").offsetHeight;
+  document.documentElement.style.scrollPaddingTop = (h + 8) + "px";
+}
+window.addEventListener("resize", syncScrollPadding);
+
+/* ---- race list ---- */
+function favKey(id) { return (DATA ? DATA.date : "") + "|" + id; }
+
+function badgeHtml(r) {
+  if (r.kind === "重賞") return '<span class="r-badge">重賞</span>';
+  if (r.kind === "準重賞") return '<span class="r-badge">準重賞</span>';
+  if (TRACK_LAST_R[r.track] === r.r) return '<span class="r-badge final">最終</span>';
+  return "";
+}
+
+function renderList(now, nextId) {
+  const list = document.getElementById("raceList");
+  if (!DATA) return;
+  const filtered = RACES.filter(r => {
+    if (onlyUpcoming && r.ts < now.total - 120) return false;
+    if (onlyStar && !favs.has(favKey(r.id))) return false;
+    return true;
+  });
+  const titleEl = document.getElementById("listTitle");
+  if (!RACES.length) {
+    titleEl.textContent = "レース一覧";
+    list.innerHTML = '<div class="empty">本日の地方競馬（NAR）開催はありません。<br>データは毎日 07:30 に自動更新されます。</div>';
+    return;
+  }
+  if (onlyStar && !favs.size) {
+    titleEl.textContent = "★ 気になるレース（0件）";
+  } else {
+    titleEl.textContent = (onlyStar ? "★ " : "") + (onlyUpcoming ? "残り " : "全") + filtered.length + "レース（発走時刻順）";
+  }
+  if (!filtered.length) {
+    if (onlyStar && !favs.size) {
+      list.innerHTML = '<div class="empty">★（気になる）を付けたレースはまだありません。<br>各レース行の ☆ をタップすると、ここに絞り込めます。</div>';
+    } else if (onlyStar) {
+      list.innerHTML = '<div class="empty">条件に合う ★ レースはありません。</div>';
+    } else {
+      list.innerHTML = '<div class="empty">本日のレースはすべて発走しました。おつかれさまでした！</div>';
+    }
+    return;
+  }
+  const html = filtered.map(r => {
+    const ti = TRACKS[r.track] || {};
+    const col = colorOf(r.track);
+    const diff = r.ts - now.total;
+    const isPast = diff < -120;
+    const isSoon = diff >= -60 && diff <= 180;
+    const isNext = r.id === nextId;
+    const isCur = r.track === currentTrack;
+    const isFav = favs.has(favKey(r.id));
+
+    let cls = "row";
+    if (isPast) cls += " past";
+    else if (isSoon) cls += " soon";
+    else if (isNext) cls += " next";
+    if (isCur) cls += " cur";
+
+    let statusText;
+    if (isPast) statusText = "発走済";
+    else if (diff <= 0) statusText = "発走！";
+    else if (diff <= 300) statusText = "あと" + Math.max(1, Math.ceil(diff / 60)) + "分";
+    else if (diff < 3600) statusText = Math.ceil(diff / 60) + "分後";
+    else statusText = Math.floor(diff / 3600) + "時間後";
+
+    const ytUrl = ti.video_id ? ("https://www.youtube.com/watch?v=" + ti.video_id) : (ti.live_url || ti.channel_url || OFFICIAL_LIVE_URL);
+
+    return '<div class="' + cls + '" style="--tc:' + col + '" data-id="' + esc(r.id) + '">' +
+      '<button class="row-main" type="button" data-track="' + esc(r.track) + '" data-id="' + esc(r.id) + '">' +
+        '<div class="time-col">' +
+          '<div class="r-time">' + esc(r.time) + '</div>' +
+          '<div class="r-status">' + statusText + '</div>' +
+        '</div>' +
+        '<div class="info-col">' +
+          '<div class="r-top">' +
+            '<span class="track-pill">' + esc(r.track) + r.r + 'R</span>' +
+            '<span class="r-meta">' + esc(r.dist || "") + (r.heads != null ? '・' + r.heads + '頭' : '') + '</span>' +
+            badgeHtml(r) +
+          '</div>' +
+          '<div class="r-name">' + esc(r.name || "") + '</div>' +
+        '</div>' +
+      '</button>' +
+      '<div class="row-actions">' +
+        (r.has_l3 ? '<button class="l3-btn" type="button" data-l3-open="' + esc(r.id) + '" aria-label="' + esc(r.track) + r.r + 'R のL3指数出馬表を開く"><b>L3</b><small>出馬表</small></button>' : '') +
+        '<button class="fav-btn" type="button" data-fav="' + esc(r.id) + '" aria-pressed="' + isFav + '" aria-label="' + esc(r.track) + r.r + 'R を気になるに登録">' + (isFav ? "★" : "☆") + '</button>' +
+        '<a class="go-live" href="' + ytUrl + '" target="_blank" rel="noopener" aria-label="' + esc(r.track) + 'のYouTubeをアプリで開く">↗<small>アプリ</small></a>' +
+      '</div>' +
+    '</div>';
+  }).join("");
+  list.innerHTML = html;
+}
+
+/* ---- hero ---- */
+function updateHero(now) {
+  const hero = document.getElementById("hero");
+  const label = document.getElementById("heroLabel");
+  const cd = document.getElementById("heroCountdown");
+  const title = document.getElementById("heroTitle");
+  const sub = document.getElementById("heroSub");
+  const btn = document.getElementById("heroBtn");
+  if (!DATA) return null;
+  if (!RACES.length) {
+    hero.className = "hero";
+    label.textContent = "本日";
+    cd.textContent = "—";
+    title.textContent = "本日の地方競馬開催はありません";
+    sub.textContent = "次の開催日にまた自動で更新されます";
+    btn.hidden = true;
+    return null;
+  }
+
+  const next = RACES.find(r => r.ts >= now.total - 60);
+  if (!next) {
+    hero.className = "hero";
+    label.textContent = "本日の全" + RACES.length + "レース終了";
+    cd.textContent = "おつかれさま";
+    title.textContent = "全日程が完了しました";
+    sub.textContent = "お疲れさまでした！";
+    btn.hidden = !currentTrack;
+    btn.textContent = "YouTubeで見る";
+    btn.onclick = () => {
+      const t = TRACKS[currentTrack];
+      if (!t) return;
+      const vid = currentVideoId || t.video_id;
+      window.open(vid ? "https://www.youtube.com/watch?v=" + vid : (t.live_url || OFFICIAL_LIVE_URL), "_blank");
+    };
+    return null;
+  }
+  const diff = next.ts - now.total;
+  const urgent = diff <= 180;
+  hero.className = urgent ? "hero urgent" : "hero";
+  label.textContent = diff <= 0 ? "いま発走！" : (urgent ? "まもなく発走（3分以内）" : "次に発走するレース");
+  if (diff <= 0) cd.textContent = "LIVE";
+  else {
+    const m = Math.floor(diff / 60), s = diff % 60;
+    cd.textContent = "あと " + m + ":" + pad(s);
+  }
+  title.textContent = next.time + " " + next.track + next.r + "R";
+  sub.textContent = (next.name || "") + "（" + (next.dist || "") + (next.heads != null ? "・" + next.heads + "頭" : "") + "）";
+  btn.hidden = false;
+  const tr = TRACKS[next.track] || {};
+  btn.textContent = tr.video_id ? (next.track + "の映像に切替") : (next.track + "を表示");
+  btn.onclick = () => {
+    setSource(next.track, null, { autoplay: true, expand: true, scrollTop: true });
+    showToast(next.track + next.r + "R の発走が近い！ " + next.track + "の映像に切り替えました");
+  };
+  return next;
+}
+
+/* ---- auto switch（発走3分前） ---- */
+function checkAutoSwitch(now) {
+  if (!autoSwitch || !DATA) return;
+  const cands = RACES.filter(r => {
+    if (fired.has(favKey(r.id))) return false;
+    const tr = TRACKS[r.track] || {};
+    if (!tr.video_id) return false;
+    return now.total >= r.ts - 180 && now.total < r.ts + 120;
+  });
+  if (!cands.length) return;
+  cands.sort((a, b) => (a.ts - b.ts));
+  const chosen = cands[0];
+  cands.forEach(r => fired.add(favKey(r.id)));
+  saveFired();
+  if (currentTrack !== chosen.track || currentSub) {
+    setSource(chosen.track, null, { autoplay: true, expand: true });
+    showToast("発走3分前 → " + chosen.track + chosen.r + "R「" + chosen.name + "」の映像に切り替えました");
+  } else {
+    showToast("まもなく " + chosen.track + chosen.r + "R「" + chosen.name + "」発走！");
+  }
+}
+function updateAutoUI() {
+  const b = document.getElementById("autoBtn");
+  b.setAttribute("aria-checked", autoSwitch ? "true" : "false");
+  document.getElementById("autoState").textContent = autoSwitch ? "ON" : "OFF";
+}
+function updateFilterUI() {
+  const tu = document.getElementById("toggleUpcoming");
+  tu.classList.toggle("on", onlyUpcoming);
+  tu.textContent = onlyUpcoming ? "これからのみ表示中" : "発走済みも表示";
+  const ts = document.getElementById("toggleStar");
+  ts.classList.toggle("on", onlyStar);
+  ts.setAttribute("aria-pressed", onlyStar ? "true" : "false");
+}
+
+/* ---- main tick ---- */
+function tick() {
+  const now = nowJst();
+  document.getElementById("clock").textContent = pad(now.h) + ":" + pad(now.m) + ":" + pad(now.s);
+  syncStaleBanner();
+  if (!DATA) return;
+  updateTopSubline(now);
+  const next = updateHero(now);
+  checkAutoSwitch(now);
+
+  // 自動追従: 選択レースが発走済みになったらその場の次のレースへ
+  if (selAuto && currentTrack && selectedR != null) {
+    const sel = RACES.find(r => r.track === currentTrack && r.r === selectedR);
+    if (sel && sel.ts < now.total - 120) {
+      const tn = trackNextRace(currentTrack, now);
+      const list = trackRacesOf(currentTrack);
+      const nr = tn ? tn.r : (list.length ? list[list.length - 1].r : selectedR);
+      if (nr !== selectedR) {
+        selectedR = nr; ipExpanded = null; ipFormationOpen = false;
+        renderRaceChips(now);
+        renderInline();
+        updateTopSubline(now);
+      }
+    }
+  }
+
+  const listKey = Math.floor(now.total / 15) + "|" + currentTrack + "|" + (currentSub || "") + "|" +
+    (onlyUpcoming ? "1" : "0") + "|" + (onlyStar ? "1" : "0") + "|" + favs.size + "|" + (DATA.generated_at || "");
+  if (listKey !== lastListKey) {
+    lastListKey = listKey;
+    renderList(now, next ? next.id : null);
+  }
+  const minKey = Math.floor(now.total / 60) + "|" + (DATA.generated_at || "");
+  if (minKey !== lastMinKey) {
+    lastMinKey = minKey;
+    renderTabs();
+    updatePlayerUI();
+  }
+}
+
+/* ---- 合言葉ゲート：画面 ---- */
+function showGate() {
+  document.body.classList.remove("booting");
+  document.body.classList.add("locked");
+  document.getElementById("gate").hidden = false;
+  setTimeout(() => { try { document.getElementById("gatePass").focus(); } catch (e) {} }, 60);
+}
+function hideGate() {
+  document.getElementById("gate").hidden = true;
+  document.getElementById("gateErr").textContent = "";
+  document.body.classList.remove("locked", "booting");
+  document.getElementById("lockBtn").hidden = !AUTH;
+}
+function lockApp(clearRemember) {
+  if (clearRemember) clearStoredKey();
+  CRYPTO_KEY = null; RAW_KEY_B64 = null; UNLOCKED = false;
+  DATA = null; RACES = []; TRACK_ORDER = []; TRACKS = {}; TRACK_LAST_R = {};
+  resetL3();
+  closeL3();
+  // 画面に残っているデータを消す
+  document.getElementById("raceList").innerHTML = '<div class="empty">ロックしました。合言葉を入力すると再表示されます。</div>';
+  document.getElementById("tabs").innerHTML = "";
+  document.getElementById("raceChips").innerHTML = "";
+  document.getElementById("tcTrackName").textContent = "ロック中";
+  document.getElementById("tcLiveTag").hidden = true;
+  document.getElementById("tcDot").className = "tc-dot off";
+  document.getElementById("pbSub").innerHTML = "";
+  document.getElementById("tcSubline").textContent = "合言葉を入力してください";
+  selectedR = null; ipExpanded = null; ipFormationOpen = false; ipToken++;
+  document.getElementById("ipTitle").textContent = "出馬表";
+  document.getElementById("ipMeta").textContent = "";
+  document.getElementById("ipFresh").innerHTML = "";
+  document.getElementById("ipNote").hidden = true;
+  document.getElementById("ipFormation").hidden = true;
+  document.getElementById("ipNextBadge").hidden = true;
+  document.getElementById("ipContent").innerHTML = "";
+  document.getElementById("heroTitle").textContent = "ロック中";
+  document.getElementById("heroSub").textContent = "";
+  document.getElementById("heroCountdown").textContent = "--:--";
+  document.getElementById("heroBtn").hidden = true;
+  const fr = document.getElementById("ytFrame");
+  fr.hidden = true; fr.removeAttribute("src");
+  document.getElementById("playerEmpty").hidden = true;
+  document.getElementById("footNote").innerHTML = "";
+  document.getElementById("topSub").textContent = "合言葉を入力してください";
+  lastListKey = ""; lastMinKey = -1;
+  document.getElementById("gatePass").value = "";
+  document.getElementById("gateRemember").checked = false;
+  document.getElementById("gateEye").textContent = "表示";
+  document.getElementById("gatePass").type = "password";
+  document.getElementById("gateErr").textContent = "";
+  showGate();
+}
+let gateBusy = false;
+async function handleGateSubmit(ev) {
+  if (ev) ev.preventDefault();
+  if (gateBusy) return;
+  const input = document.getElementById("gatePass");
+  const err = document.getElementById("gateErr");
+  const btn = document.getElementById("gateSubmit");
+  const pass = input.value;
+  if (!pass) { err.textContent = "合言葉を入力してください"; try { input.focus(); } catch (e) {} return; }
+  gateBusy = true; btn.disabled = true; btn.textContent = "確認中…"; err.textContent = "";
+  input.classList.remove("err");
+  try {
+    const bits = await pbkdf2Bits(pass, AUTH.salt, Number(AUTH.iterations) || 100000);
+    const today = await unlockWithBits(bits, document.getElementById("gateRemember").checked);
+    gateBusy = false; btn.disabled = false; btn.textContent = "解除する";
+    input.value = "";
+    hideGate();
+    applyData(today, true);
+    dataError = null;
+    lastListKey = ""; lastMinKey = -1;
+    tick();
+  } catch (e) {
+    gateBusy = false; btn.disabled = false; btn.textContent = "解除する";
+    UNLOCKED = false; CRYPTO_KEY = null; RAW_KEY_B64 = null;
+    err.textContent = "合言葉が違います。もう一度お試しください。";
+    input.classList.add("err");
+    try { input.select(); } catch (e2) {}
+    console.warn("unlock failed:", e && e.name);
+  }
+}
+async function boot() {
+  AUTH = await fetchAuth();
+  document.getElementById("lockBtn").hidden = !AUTH;
+  if (AUTH) {
+    const stored = loadStoredKey();
+    if (stored) {
+      try {
+        const today = await unlockWithBits(b64ToBuf(stored), true);
+        hideGate();
+        applyData(today, true);
+        dataError = null;
+        lastListKey = ""; lastMinKey = -1;
+        tick();
+        return;
+      } catch (e) {
+        clearStoredKey();
+        UNLOCKED = false; CRYPTO_KEY = null; RAW_KEY_B64 = null;
+        console.warn("stored key invalid:", e && e.name);
+      }
+    }
+    showGate();
+    return;
+  }
+  // 通常（平文公開）
+  document.body.classList.remove("booting");
+  await loadData(true);
+  lastListKey = ""; lastMinKey = -1;
+  tick();
+}
+
+/* ---- L3指数出馬表ビューア ---- */
+function resetL3() { L3 = null; L3_DATE = null; L3_PROMISE = null; }
+async function ensureL3() {
+  if (!DATA) throw new Error("データが読み込まれていません");
+  const date = DATA.date;
+  if (L3 && L3_DATE === date) return L3;
+  if (L3_PROMISE && L3_DATE === date) return L3_PROMISE;
+  L3_DATE = date;
+  L3_PROMISE = (async () => {
+    let json;
+    if (AUTH) {
+      json = await fetchAndDecrypt("l3:" + date);
+    } else {
+      const file = (DATA.l3 && DATA.l3.file) || ("l3/" + date + ".json");
+      const res = await fetch("data/" + file + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      json = await res.json();
+    }
+    L3 = json;
+    return json;
+  })();
+  try {
+    return await L3_PROMISE;
+  } catch (e) {
+    L3_PROMISE = null; L3_DATE = null;
+    throw e;
+  }
+}
+function fmt1(v, d) {
+  if (v == null || isNaN(v)) return "—";
+  return Number(v).toFixed(d == null ? 1 : d);
+}
+function signNum(v) {
+  if (v == null || isNaN(v)) return "—";
+  const n = Number(v);
+  if (Math.abs(n) < 0.05) return "±0.0";
+  return (n > 0 ? "+" : "") + n.toFixed(1);
+}
+function wakuBadge(waku, num, lg) {
+  const w = Number(waku) || 0;
+  const n = Number(num) || w;
+  const cls = (w >= 1 && w <= 8) ? (" w" + w) : "";
+  return '<span class="wnum' + (lg ? " lg" : "") + cls + '">' + (n || "–") + '</span>';
+}
+function circledNum(n) {
+  return (n >= 1 && n <= 20) ? String.fromCharCode(0x2460 + n - 1) : String(n);
+}
+
+async function openL3(track, r, opts) {
+  opts = opts || {};
+  const sheet = document.getElementById("l3Sheet");
+  const body = document.getElementById("l3Body");
+  const race = RACES.find(x => x.track === track && x.r === r);
+  const sameRace = !!(L3_OPEN && L3_OPEN.track === track && L3_OPEN.r === r);
+  L3_OPEN = { track: track, r: r };
+  if (!opts.keepSort) L3_SORT = "num";
+  const keepScroll = !!opts.keepScroll && sameRace;
+  const scrollBefore = keepScroll ? body.scrollTop : 0;
+  sheet.hidden = false;
+  document.body.style.overflow = "hidden";
+  document.getElementById("l3Title").textContent = track + r + "R" + (race && race.name ? " " + race.name : "");
+  document.getElementById("l3Sub").textContent = race ? [
+    race.time ? race.time + "発走" : "",
+    race.dist || "",
+    race.heads != null ? race.heads + "頭" : "",
+    (race.kind && race.kind !== "普通") ? race.kind : ""
+  ].filter(Boolean).join("・") : "";
+  if (!keepScroll) {
+    document.getElementById("l3Fresh").innerHTML = "";
+    body.scrollTop = 0;
+    document.getElementById("l3BodyInner").innerHTML = '<div class="l3-loading">L3指数出馬表を読み込み中…</div>';
+  }
+  try {
+    const l3 = await ensureL3();
+    if (!L3_OPEN || L3_OPEN.track !== track || L3_OPEN.r !== r) return;
+    const tr = l3.tracks && l3.tracks[track];
+    const rc = tr && tr.races && tr.races[String(r)];
+    if (!rc) {
+      document.getElementById("l3BodyInner").innerHTML = '<div class="l3-loading">このレースのL3指数出馬表データはありません。</div>';
+      return;
+    }
+    renderL3(l3, track, r, tr, rc);
+    if (keepScroll) body.scrollTop = scrollBefore; else body.scrollTop = 0;
+  } catch (e) {
+    console.error("L3 load failed:", e);
+    document.getElementById("l3BodyInner").innerHTML = '<div class="l3-loading">L3指数出馬表を読み込めませんでした。<br><span style="font-size:11px">' + esc(String(e && e.message ? e.message : e)) + '</span></div>';
+  }
+}
+function closeL3() {
+  document.getElementById("l3Sheet").hidden = true;
+  document.body.style.overflow = "";
+  L3_OPEN = null;
+}
+
+function horseCardHtml(h) {
+  const isProv = !!h.prov;
+  const betSelNow = betMode && betSel.indexOf(Number(h.num)) >= 0;
+  const noIdx = h.idx == null;
+  const topIdx = !!h.top_idx && !isProv;
+  const topFol = !!h.top_follow && !isProv;
+  const topL3 = !!h.top_l3 && !isProv;
+  const rank = (h.rank && h.rank !== "-") ? h.rank : "";
+  const formCls = FORM_CLASS[h.form_label] || "f-unknown";
+  const formTxt = (h.form_label || "不明") + (h.form_score != null ? " " + signNum(h.form_score) : "");
+  const styleTxt = h.style || "—";
+  const base = (!noIdx && h.adj != null) ? Math.round((h.idx - h.adj) * 10) / 10 : null;
+  const idxTxt = noIdx ? "—" : (isProv ? "仮" : "") + fmt1(h.idx);
+  const idxSub = isProv ? "JRA仮評価" : (noIdx ? "データ不足" : "素 " + fmt1(base) + " / 補 " + signNum(h.adj));
+  const idxLabel = isProv ? "総合指数（仮）" : "総合指数";
+  const popTxt = h.pop != null ? h.pop + "番人気" : "—";
+  const oddsTxt = h.win_odds != null ? fmt1(h.win_odds) + "倍" : "—";
+
+  let badges = "";
+  (h.apt_badges || []).forEach(b => { badges += '<span class="bdg apt">' + esc(b) + '</span>'; });
+  if (h.jockey_chg && h.jockey_chg !== "継続") badges += '<span class="bdg warn">騎手 ' + esc(h.jockey_chg) + '</span>';
+  if (h.apt_note) badges += '<span class="bdg">コース補正 ' + esc(h.apt_note) + '</span>';
+
+  const recent = h.recent || [];
+  const pastList = recent.length ? '<ul class="past-list">' + recent.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '';
+  const detail = [
+    "根拠 " + (h.basis || "—"),
+    "4角 " + (h.pos_label || "—"),
+    h.track_record ? "当場 " + h.track_record : "",
+    h.dist_record ? "当距離 " + h.dist_record : "",
+    h.tag ? "補正内訳 " + h.tag : ""
+  ].filter(Boolean).join(" ／ ");
+
+  return '<article class="hc' + (topIdx ? " topidx" : "") + (betSelNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
+    '<div class="hc-top">' +
+      (betMode ? '<button class="hc-pick' + (betSelNow ? " on" : "") + '" type="button" data-bet-pick="' + esc(h.num) + '" aria-pressed="' + betSelNow + '" aria-label="' + esc(h.num) + '番を' + (betSelNow ? '選択解除' : '買い目に追加') + '">' + (betSelNow ? "✓" : "") + '</button>' : '') +
+      wakuBadge(h.waku, h.num, true) +
+      '<div class="hc-main">' +
+        '<div class="hc-name">' + esc(h.name || "") +
+          (rank ? '<span class="rank-chip ' + esc(rank) + '">' + esc(rank) + '</span>' : '') +
+          (isProv ? '<span class="prov-chip">JRA仮</span>' : '') +
+        '</div>' +
+        '<div class="hc-sub">' +
+          '<span>' + esc((h.sex || "") + (h.age != null ? h.age : "")) + ' <b>' + (h.kg != null ? fmt1(h.kg) + 'kg' : '—') + '</b> ' + esc(h.jockey || "") + '</span>' +
+          '<span class="form-chip ' + formCls + '">' + esc(formTxt) + '</span>' +
+          '<span class="style-chip">脚質 ' + esc(styleTxt) + '</span>' +
+          '<span>偏差値 <b>' + (h.hensachi != null ? fmt1(h.hensachi) : '—') + '</b></span>' +
+          '<span>人気 <b>' + esc(popTxt) + '</b> ・ 単勝 <b>' + esc(oddsTxt) + '</b></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hc-idx">' +
+        '<small>' + esc(idxLabel) + '</small>' +
+        '<div class="v" data-idx>' + esc(idxTxt) + '</div>' +
+        '<div class="sub">' + esc(idxSub) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="hc-tiles">' +
+      '<div class="tile' + (topFol ? " rt" : "") + '" data-top="' + (topFol ? "follow" : "") + '">' +
+        '<div class="tl">追走指数 <span class="fbadge' + (topFol ? " top" : "") + '">追</span></div>' +
+        '<div class="tv" data-follow>' + fmt1(h.follow) + '</div>' +
+        '<div class="ts">' + (h.follow == null ? "—" : (topFol ? "追走トップ" : "前半の速さ")) + '</div>' +
+      '</div>' +
+      '<div class="tile' + (topL3 ? " rt3" : "") + '" data-top="' + (topL3 ? "l3" : "") + '">' +
+        '<div class="tl">Best3 <span class="l3lab">/ L3</span></div>' +
+        '<div class="tv">' + fmt1(h.best3) + ' <small class="l3small' + (topL3 ? " top" : "") + '" data-l3>' + fmt1(h.l3) + '</small></div>' +
+        '<div class="ts">Best3平均 ／ L3指数' + (topL3 ? "（トップ）" : "") + '</div>' +
+      '</div>' +
+    '</div>' +
+    (badges ? '<div class="hc-badges">' + badges + '</div>' : '') +
+    '<details>' +
+      '<summary>過去走（' + recent.length + '走）・詳細' + (topIdx ? ' ★総合指数トップ' : '') + '</summary>' +
+      pastList +
+      '<div class="hc-detail-line">' + esc(detail) + '</div>' +
+    '</details>' +
+  '</article>';
+}
+
+function formationCardHtml(rc) {
+  const fm = rc.formation || { zones: [], unknown: [] };
+  const pace = rc.pace || {};
+  const zoneHtml = (fm.zones || []).map(zn => {
+    const chips = (zn.horses || []).length
+      ? zn.horses.map(it => '<span class="zchip' + (it.top_follow ? " topfollow" : "") + '">' + wakuBadge(it.waku, it.num) + esc(it.short || it.name) + '<small>' + (it.follow != null ? "追" + fmt1(it.follow) : "追—") + '</small></span>').join("")
+      : '<span class="none">—</span>';
+    return '<div class="zrow"><span class="zone-tag z' + zn.key + '">' + esc(zn.label) + '<small>' + esc(zn.sub) + '</small></span><div class="zone-chips">' + chips + '</div></div>';
+  }).join("");
+  const unknownHtml = (fm.unknown || []).length
+    ? '<div class="zrow"><span class="zone-tag" style="background:#64748b">不明<small>データなし</small></span><div class="zone-chips">' + fm.unknown.map(it => '<span class="zchip">' + wakuBadge(it.waku, it.num) + esc(it.short || it.name) + '</span>').join("") + '</div></div>'
+    : '';
+  return '<div class="form-card">' +
+    '<div class="form-head"><span class="form-title">予想隊列</span><span class="pace-badge ' + esc(pace.key || "mid") + '">想定ペース：' + esc(pace.label || "—") + '</span></div>' +
+    (fm.summary ? '<div class="form-summary">' + esc(fm.summary) + '</div>' : '') +
+    zoneHtml + unknownHtml +
+  '</div>';
+}
+
+/* ---- インラインL3出馬表（コンパクト縦表＋詳細アコーディオン） ---- */
+function rcOf(track, r) {
+  if (!L3 || !L3.tracks) return null;
+  const tr = L3.tracks[track];
+  return (tr && tr.races && tr.races[String(r)]) || null;
+}
+function wakuBoxHtml(waku) {
+  const w = Number(waku) || 0;
+  const cls = (w >= 1 && w <= 8) ? (" w" + w) : "";
+  return '<span class="wnum' + cls + '">' + (w || "–") + '</span>';
+}
+function compactHorseRowHtml(h) {
+  const isProv = !!h.prov;
+  const noIdx = h.idx == null;
+  const topIdx = !!h.top_idx && !isProv;
+  const topFol = !!h.top_follow && !isProv;
+  const topL3 = !!h.top_l3 && !isProv;
+  const open = ipExpanded === Number(h.num);
+  const selNow = betMode && betSel.indexOf(Number(h.num)) >= 0;
+  const idxCls = "c-idx" + (topIdx ? " top" : "") + (isProv ? " prov" : "");
+  const idxTxt = noIdx ? "—" : ((isProv ? '<span class="idx-prov">仮</span>' : '') + fmt1(h.idx));
+  const sx = (h.sex || "") + (h.age != null ? h.age : "");
+  return '<div class="ct-item' + (open ? " open" : "") + (selNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
+    '<button class="ct-row" type="button" data-horse-num="' + esc(h.num) + '"' + (betMode ? ' aria-pressed="' + selNow + '"' : ' aria-expanded="' + open + '"') + '>' +
+      '<span class="c-waku">' + (betMode ? '<span class="c-pick" aria-hidden="true">' + (selNow ? "✓" : "") + '</span>' : wakuBoxHtml(h.waku)) + '</span>' +
+      '<span class="c-num">' + esc(h.num) + '</span>' +
+      '<span class="c-name"><span class="nm">' + esc(h.name || "") + '</span><span class="sx">' + esc(sx) + '</span></span>' +
+      '<span class="c-jk"><span class="jk">' + esc(h.jockey || "—") + '</span><span class="kg">' + (h.kg != null ? fmt1(h.kg) + 'kg' : '—') + '</span></span>' +
+      '<span class="' + idxCls + '">' + idxTxt + '</span>' +
+      '<span class="c-fol' + (topFol ? " top" : "") + '">' + fmt1(h.follow) + '</span>' +
+      '<span class="c-l3' + (topL3 ? " top" : "") + '">' + fmt1(h.l3) + '</span>' +
+    '</button>' +
+    (open ? compactDetailHtml(h) : '') +
+  '</div>';
+}
+function compactDetailHtml(h) {
+  const isProv = !!h.prov;
+  const noIdx = h.idx == null;
+  const rank = (h.rank && h.rank !== "-") ? h.rank : "";
+  const formCls = FORM_CLASS[h.form_label] || "f-unknown";
+  const formTxt = (h.form_label || "不明") + (h.form_score != null ? " " + signNum(h.form_score) : "");
+  const base = (!noIdx && h.adj != null) ? Math.round((h.idx - h.adj) * 10) / 10 : null;
+  const popTxt = h.pop != null ? h.pop + "番人気" : "—";
+  const oddsTxt = h.win_odds != null ? fmt1(h.win_odds) + "倍" : "—";
+  const recent = h.recent || [];
+  let badges = "";
+  (h.apt_badges || []).forEach(b => { badges += '<span class="bdg apt">' + esc(b) + '</span>'; });
+  if (h.jockey_chg && h.jockey_chg !== "継続") badges += '<span class="bdg warn">騎手 ' + esc(h.jockey_chg) + '</span>';
+  if (h.apt_note) badges += '<span class="bdg">コース補正 ' + esc(h.apt_note) + '</span>';
+  const past = recent.length
+    ? '<ul class="past-list">' + recent.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>'
+    : '<div class="cd-line">過去走データなし</div>';
+  const line = [
+    h.basis ? '根拠 ' + h.basis : "",
+    h.pos_label ? '4角 ' + h.pos_label : "",
+    h.track_record ? '当場 ' + h.track_record : "",
+    h.dist_record ? '当距離 ' + h.dist_record : ""
+  ].filter(Boolean).join(" ／ ");
+  return '<div class="ct-detail">' +
+    '<div class="cd-tags">' +
+      (rank ? '<span class="rank-chip ' + esc(rank) + '">' + esc(rank) + '</span>' : '') +
+      '<span class="form-chip ' + formCls + '">調子 ' + esc(formTxt) + '</span>' +
+      (h.style ? '<span class="style-chip">脚質 ' + esc(h.style) + '</span>' : '') +
+      (isProv ? '<span class="prov-chip">JRA仮</span>' : '') +
+      badges +
+    '</div>' +
+    '<div class="cd-grid">' +
+      '<span>偏差値 <b>' + (h.hensachi != null ? fmt1(h.hensachi) : '—') + '</b></span>' +
+      '<span>単勝オッズ <b>' + esc(oddsTxt) + '</b>（<b>' + esc(popTxt) + '</b>）</span>' +
+      '<span>総合 <b' + (h.top_idx && !isProv ? ' class="rt"' : '') + '>' + (noIdx ? '—' : (isProv ? '仮' : '') + fmt1(h.idx)) + '</b>（素 ' + (base != null ? fmt1(base) : '—') + ' / 補 ' + signNum(h.adj) + '）</span>' +
+      '<span>追走 <b' + (h.top_follow && !isProv ? ' class="rt"' : '') + '>' + fmt1(h.follow) + '</b> ・ Best3 <b>' + fmt1(h.best3) + '</b></span>' +
+    '</div>' +
+    (line ? '<div class="cd-line"><b>' + esc(line) + '</b></div>' : '') +
+    (h.tag ? '<div class="cd-line"><b>補正内訳</b> ' + esc(h.tag) + '</div>' : '') +
+    '<div class="cd-line"><b>過去走（' + recent.length + '走）</b></div>' + past +
+  '</div>';
+}
+function renderInline() {
+  const token = ++ipToken;
+  const titleEl = document.getElementById("ipTitle");
+  const metaEl = document.getElementById("ipMeta");
+  const badgeEl = document.getElementById("ipNextBadge");
+  const freshEl = document.getElementById("ipFresh");
+  const noteEl = document.getElementById("ipNote");
+  const formEl = document.getElementById("ipFormation");
+  const content = document.getElementById("ipContent");
+  const fbtn = document.getElementById("ipFormationBtn");
+  const now = nowJst();
+  const race = (DATA && currentTrack && selectedR != null)
+    ? RACES.find(r => r.track === currentTrack && r.r === selectedR) : null;
+
+  // レースが変わったら買い目ビルダーの選択・メモをリセット
+  if (race) {
+    const ctxKey = (DATA ? DATA.date : "") + "|" + currentTrack + "|" + selectedR;
+    if (betBarKey !== ctxKey) {
+      betBarKey = ctxKey;
+      betSel = [];
+      betMemo = "";
+      betMemoPoints = 1;
+      const barEl = document.getElementById("ipBetBar");
+      if (barEl) barEl.dataset.builtKey = "";
+    }
+  }
+
+  document.querySelectorAll("#inlinePanel [data-ip-mode]").forEach(b => b.classList.toggle("on", b.getAttribute("data-ip-mode") === ipMode));
+  fbtn.setAttribute("aria-expanded", ipFormationOpen ? "true" : "false");
+  fbtn.textContent = ipFormationOpen ? "予想隊列 ▴" : "予想隊列 ▾";
+
+  if (!race) {
+    titleEl.textContent = "出馬表";
+    metaEl.textContent = "";
+    badgeEl.hidden = true;
+    freshEl.innerHTML = ""; noteEl.hidden = true; formEl.hidden = true; formEl.innerHTML = "";
+    content.dataset.loadingRace = "";
+    content.innerHTML = '<div class="l3-loading">' + (DATA ? "レースを選択してください。" : "読み込み中…") + '</div>';
+    syncBetUI();
+    return;
+  }
+
+  titleEl.textContent = "出馬表 " + currentTrack + " " + race.r + "R " + (race.name || "");
+  const metas = [];
+  if (race.dist) metas.push(race.dist);
+  if (race.time) metas.push(race.time + " 発走");
+  if (race.heads != null) metas.push(race.heads + "頭");
+  if (race.kind && race.kind !== "普通") metas.push(race.kind);
+  metaEl.textContent = metas.join(" ・ ");
+  const tn = trackNextRace(currentTrack, now);
+  badgeEl.hidden = !(tn && tn.id === race.id);
+
+  const rc = rcOf(currentTrack, race.r);
+  if (!rc) {
+    if (race.has_l3) {
+      if (content.dataset.loadingRace !== race.id) {
+        content.dataset.loadingRace = race.id;
+        content.innerHTML = '<div class="l3-loading">L3指数出馬表を読み込み中…</div>';
+      }
+      freshEl.innerHTML = "";
+      noteEl.hidden = true; formEl.hidden = true; formEl.innerHTML = "";
+      ensureL3().then(() => {
+        if (token !== ipToken) return;
+        content.dataset.loadingRace = "";
+        renderInline();
+      }).catch((e) => {
+        if (token !== ipToken) return;
+        content.dataset.loadingRace = "";
+        console.error("L3 load failed:", e);
+        content.innerHTML = '<div class="l3-loading">L3指数出馬表を読み込めませんでした。<br><span style="font-size:11px">' + esc(String(e && e.message ? e.message : e)) + '</span></div>';
+        syncBetUI();
+      });
+      syncBetUI();
+      return;
+    }
+    content.dataset.loadingRace = "";
+    freshEl.innerHTML = ""; noteEl.hidden = true; formEl.hidden = true; formEl.innerHTML = "";
+    content.innerHTML = '<div class="l3-loading">このレースのL3指数出馬表データはありません。<br><span style="font-size:11px">SPAT4の公式出馬表をご覧ください。</span></div>';
+    syncBetUI();
+    return;
+  }
+  content.dataset.loadingRace = "";
+
+  const tr = (L3 && L3.tracks && L3.tracks[currentTrack]) || {};
+  const fresh = [];
+  if (tr.freshness) fresh.push('<span class="ff-chip">データ鮮度: ' + esc(tr.freshness) + '</span>');
+  if (tr.built) fresh.push('<span>出馬表CSV作成: ' + esc(tr.built) + '</span>');
+  if (rc.no_idx && rc.no_idx.length) fresh.push('<span>指数なし: ' + esc(rc.no_idx.join("・")) + '</span>');
+  freshEl.innerHTML = fresh.join("");
+  if (rc.note) { noteEl.hidden = false; noteEl.innerHTML = "📝 " + esc(rc.note); }
+  else { noteEl.hidden = true; noteEl.innerHTML = ""; }
+  if (ipFormationOpen) { formEl.hidden = false; formEl.innerHTML = formationCardHtml(rc); }
+  else { formEl.hidden = true; formEl.innerHTML = ""; }
+
+  const horses = (rc.horses || []).slice().sort((a, b) => (Number(a.num) || 0) - (Number(b.num) || 0));
+  if (ipMode === "cards") {
+    content.innerHTML = '<div class="ip-cards">' + horses.map(h => horseCardHtml(h)).join("") + '</div>';
+  } else {
+    content.innerHTML = '<div class="ct-hint' + (betMode ? ' bet' : '') + '">' +
+        (betMode ? '買い目モード：<b>馬番タップで選択</b>（緑＝選択中）／もう一度タップで解除'
+                 : '行タップで詳細 ／ <span class="rt">赤＝総合・追走・L3のトップ</span>') + '</div>' +
+      '<div class="ct' + (betMode ? ' bet-mode' : '') + '" role="table" aria-label="' + esc(currentTrack + race.r + "R のL3指数出馬表") + '">' +
+        '<div class="ct-head" role="row">' +
+          '<span class="c-waku">' + (betMode ? '選択' : '枠') + '</span><span class="c-num">馬番</span><span class="c-name">馬名</span><span class="c-jk">騎手</span><span class="c-idx">総合</span><span class="c-fol">追走</span><span class="c-l3">L3</span>' +
+        '</div>' +
+        horses.map(h => compactHorseRowHtml(h)).join("") +
+      '</div>';
+  }
+  syncBetUI();
+}
+
+function renderL3(l3, track, r, tr, rc) {
+  const fresh = [];
+  if (tr.freshness) fresh.push('<span class="ff-chip">データ鮮度: ' + esc(tr.freshness) + '</span>');
+  if (tr.built) fresh.push('<span>出馬表CSV作成: ' + esc(tr.built) + '</span>');
+  document.getElementById("l3Fresh").innerHTML = fresh.join("");
+
+  const horses = rc.horses || [];
+  const orderMap = new Map();
+  horses.forEach((h, i) => orderMap.set(h, i));
+  const sorted = horses.slice().sort((a, b) => (L3_SORT === "num")
+    ? ((a.num || 0) - (b.num || 0))
+    : (orderMap.get(a) - orderMap.get(b)));
+
+  let html = "";
+  if (rc.note) html += '<div class="l3-note">📝 ' + esc(rc.note) + '</div>';
+  if (rc.top3 && rc.top3.length) {
+    html += '<p class="l3-top3"><b>指数上位3頭</b>：' + rc.top3.map(t => circledNum(t.num) + esc(t.name) + " " + (t.prov ? "仮" : "") + fmt1(t.idx) + "(" + esc(t.rank || "-") + ")").join(" ／ ") + '</p>';
+  }
+  if (rc.no_idx && rc.no_idx.length) {
+    html += '<p class="l3-top3">指数なし（データ不足）：' + rc.no_idx.map(esc).join("・") + '</p>';
+  }
+
+  // ---- 予想隊列 + 想定ペース ----
+  html += formationCardHtml(rc);
+
+  // ---- 並び順ツールバー ----
+  html += '<div class="l3-toolbar"><span class="l3-count">' + sorted.length + '頭（' + (L3_SORT === "num" ? "馬番順" : "指数順") + '）</span>' +
+    '<div class="seg" role="group" aria-label="並び順">' +
+      '<button type="button" data-l3-sort="num" class="' + (L3_SORT === "num" ? "on" : "") + '">馬番順</button>' +
+      '<button type="button" data-l3-sort="idx" class="' + (L3_SORT === "idx" ? "on" : "") + '">指数順</button>' +
+    '</div></div>';
+
+  // ---- 馬カード ----
+  html += sorted.map(h => horseCardHtml(h)).join("");
+
+  // ---- 前後のレース ----
+  const rk = Object.keys(tr.races || {}).map(Number).sort((a, b) => a - b);
+  const idx = rk.indexOf(r);
+  const prev = idx > 0 ? rk[idx - 1] : null;
+  const next = (idx >= 0 && idx < rk.length - 1) ? rk[idx + 1] : null;
+  html += '<div class="l3-nav">' +
+    '<button type="button" id="l3Prev" data-r="' + (prev != null ? prev : "") + '"' + (prev == null ? " disabled" : "") + '>← ' + esc(track) + (prev != null ? prev + "R" : "前なし") + '</button>' +
+    '<button type="button" id="l3Next" data-r="' + (next != null ? next : "") + '"' + (next == null ? " disabled" : "") + '>' + esc(track) + (next != null ? next + "R " : "次なし") + ' →</button>' +
+  '</div>';
+
+  // ---- 見方 ----
+  const lg = l3.legend || {};
+  html += '<details class="l3-legend"><summary>指数・用語の見方（タップで開く）</summary><ul>' +
+    '<li><span class="rt">赤トップ</span>：総合指数1位＝指数の大数字／追走1位＝「追」バッジ／L3 1位＝L3の小数字（実測値のある馬だけ・同値はタイ。ライトは #A00000／ダークは明るい赤）</li>' +
+    (lg.idx ? '<li><b>総合指数</b>：' + esc(lg.idx) + '</li>' : '') +
+    (lg.adj ? '<li><b>素点・補正</b>：' + esc(lg.adj) + '</li>' : '') +
+    (lg.follow ? '<li><b>追走指数</b>：' + esc(lg.follow) + '</li>' : '') +
+    (lg.l3 ? '<li><b>L3指数</b>：' + esc(lg.l3) + '</li>' : '') +
+    (lg.best3 ? '<li><b>Best3</b>：' + esc(lg.best3) + '</li>' : '') +
+    (lg.hensachi ? '<li><b>偏差値</b>：' + esc(lg.hensachi) + '</li>' : '') +
+    (lg.form ? '<li><b>調子</b>：' + esc(lg.form) + '</li>' : '') +
+    (lg.style ? '<li><b>脚質</b>：' + esc(lg.style) + '</li>' : '') +
+    (lg.formation ? '<li><b>予想隊列</b>：' + esc(lg.formation) + '</li>' : '') +
+    (lg.pace ? '<li><b>想定ペース</b>：' + esc(lg.pace) + '</li>' : '') +
+    '<li>データ元：' + esc(l3.date || "") + ' のL3指数出馬表CSV（地方競馬全国協会のレース情報をもとに算出）</li>' +
+  '</ul></details>';
+
+  document.getElementById("l3BodyInner").innerHTML = html;
+}
+
+/* =========================================================================
+   買い目保存システム（localStorage: narlive_bets_v1）
+   ========================================================================= */
+function genBetId() {
+  return "bet_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+}
+function fmtYen(n) {
+  const v = Math.round(Number(n) || 0);
+  return v.toLocaleString("ja-JP");
+}
+function betTypeDef(key) {
+  return BET_TYPES.find(t => t.key === key) || BET_TYPES[0];
+}
+function betCountFor(date, track, r) {
+  let n = 0;
+  for (let i = 0; i < BETS.length; i++) {
+    const b = BETS[i];
+    if (b.date === date && b.track === track && b.r === r) n++;
+  }
+  return n;
+}
+function betsFor(date, track, r) {
+  return BETS.filter(b => b.date === date && b.track === track && b.r === r);
+}
+function betsForDate(date) {
+  return BETS.filter(b => b.date === date);
+}
+function clampUnit(v) {
+  let n = Math.round((Number(v) || 100) / 100) * 100;
+  if (!isFinite(n) || n < 100) n = 100;
+  if (n > 100000) n = 100000;
+  return n;
+}
+function sanitizePoints(v) {
+  let n = Math.floor(Number(v) || 1);
+  if (!isFinite(n) || n < 1) n = 1;
+  if (n > 9999) n = 9999;
+  return n;
+}
+function sanitizePayout(v) {
+  let n = Math.floor(Number(v));
+  if (!isFinite(n) || n < 0) n = 0;
+  if (n > 99999999) n = 99999999;
+  return n;
+}
+function calcBet(typeKey, horseCount, memoPoints) {
+  const t = betTypeDef(typeKey);
+  if (typeKey === "memo") return { points: sanitizePoints(memoPoints), ok: true };
+  if (t.fixed) return { points: horseCount === t.fixed ? 1 : 0, ok: horseCount === t.fixed };
+  if (horseCount < t.min) return { points: 0, ok: false };
+  if (t.how === "n") return { points: horseCount, ok: true };
+  if (t.how === "nC2") return { points: horseCount * (horseCount - 1) / 2, ok: true };
+  if (t.how === "nC3") return { points: horseCount * (horseCount - 1) * (horseCount - 2) / 6, ok: true };
+  return { points: 0, ok: false };
+}
+function currentRaceObj() {
+  if (!DATA || !currentTrack || selectedR == null) return null;
+  return RACES.find(r => r.track === currentTrack && r.r === selectedR) || null;
+}
+function currentHorseNums() {
+  const race = currentRaceObj();
+  if (!race) return [];
+  const rc = rcOf(currentTrack, selectedR);
+  if (rc && rc.horses && rc.horses.length) {
+    return rc.horses.map(h => Number(h.num)).filter(n => n > 0).sort((a, b) => a - b);
+  }
+  const heads = race.heads ? Number(race.heads) : 0;
+  const out = [];
+  for (let i = 1; i <= heads && i <= 30; i++) out.push(i);
+  return out;
+}
+function betNumsText(b) {
+  const nums = Array.isArray(b.nums) ? b.nums : [];
+  if (!nums.length) return "馬番なし";
+  if (b.type === "trifecta") return nums.map(circledNum).join("→");
+  return nums.slice().sort((a, x) => a - x).map(circledNum).join("");
+}
+function jstHm(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "--:--";
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
+  const hh = parts.find(p => p.type === "hour");
+  const mm = parts.find(p => p.type === "minute");
+  return (hh ? hh.value : "--") + ":" + (mm ? mm.value : "--");
+}
+function dateLabelShort(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ""));
+  if (!m) return String(d || "");
+  const y = Number(m[1]), mo = Number(m[2]), dd = Number(m[3]);
+  const wd = ["日", "月", "火", "水", "木", "金", "土"][new Date(y, mo - 1, dd).getDay()];
+  return mo + "/" + dd + "（" + wd + "）";
+}
+function sanitizeBet(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
+  const track = typeof raw.track === "string" && raw.track ? raw.track.slice(0, 20) : null;
+  const r = Math.floor(Number(raw.r));
+  if (!date || !track || !(r >= 1 && r <= 30)) return null;
+  const type = BET_TYPES.some(t => t.key === raw.type) ? raw.type : "memo";
+  const nums = Array.isArray(raw.nums)
+    ? raw.nums.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 30).slice(0, 30)
+    : [];
+  const points = Math.max(0, Math.floor(Number(raw.points) || 0));
+  const unit = clampUnit(raw.unit);
+  const total = Number.isFinite(Number(raw.total)) ? Math.max(0, Math.floor(Number(raw.total))) : points * unit;
+  const tdef = BET_TYPES.find(t => t.key === type);
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id.slice(0, 80) : genBetId(),
+    date: date,
+    track: track,
+    r: r,
+    raceName: String(raw.raceName || "").slice(0, 60),
+    raceTime: String(raw.raceTime || "").slice(0, 10),
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+    type: type,
+    typeLabel: (tdef ? tdef.label : String(raw.typeLabel || type)).slice(0, 30),
+    nums: nums,
+    points: points,
+    unit: unit,
+    total: total,
+    memo: String(raw.memo || "").slice(0, 200),
+    purchased: !!raw.purchased,
+    result: (raw.result === "hit" || raw.result === "miss") ? raw.result : null,
+    payout: sanitizePayout(raw.payout),
+    resultMemo: String(raw.resultMemo || "").slice(0, 200)
+  };
+}
+function loadBets() {
+  try {
+    const raw = localStorage.getItem(ST_BETS);
+    if (!raw) { BETS = []; return; }
+    const arr = JSON.parse(raw);
+    BETS = Array.isArray(arr) ? arr.map(sanitizeBet).filter(Boolean) : [];
+  } catch (e) {
+    console.warn("bets load failed:", e);
+    BETS = [];
+  }
+}
+function saveBets() {
+  try {
+    localStorage.setItem(ST_BETS, JSON.stringify(BETS));
+    return true;
+  } catch (e) {
+    showToast("保存できませんでした（ブラウザの空き容量を確認してください）");
+    return false;
+  }
+}
+function updateBetsTabSub() {
+  const el = document.getElementById("betsTabSub");
+  if (!el) return;
+  const date = DATA ? DATA.date : todayJstStr();
+  const list = betsForDate(date);
+  let total = 0;
+  list.forEach(b => { total += Number(b.total) || 0; });
+  el.textContent = list.length ? (list.length + "件・¥" + fmtYen(total)) : "0件";
+}
+function refreshBetIndicators() {
+  updateBetsTabSub();
+  if (DATA && currentTrack) renderRaceChips(nowJst());
+  syncBetUI();
+}
+
+/* ---- 出馬表内：買い目ビルダー ---- */
+function syncBetUI() {
+  const btn = document.getElementById("ipBetBtn");
+  const bar = document.getElementById("ipBetBar");
+  const sumEl = document.getElementById("ipBetSummary");
+  if (!btn || !bar || !sumEl) return;
+  const race = currentRaceObj();
+  const nums = currentHorseNums();
+  const canBuild = !!(race && nums.length);
+  btn.hidden = !canBuild;
+  if (!canBuild) {
+    bar.hidden = true;
+    sumEl.hidden = true;
+    sumEl.innerHTML = "";
+    return;
+  }
+  btn.setAttribute("aria-expanded", betMode ? "true" : "false");
+  btn.textContent = betMode ? "買い目を作る ▴" : "買い目を作る";
+
+  const list = betsFor(DATA.date, currentTrack, race.r);
+  if (list.length) {
+    let total = 0;
+    list.forEach(b => { total += Number(b.total) || 0; });
+    sumEl.hidden = false;
+    sumEl.innerHTML = '<button type="button" id="ipBetSummaryBtn" aria-label="このレースの保存済み買い目を見る">' +
+      '<span>✓ 保存済み ' + list.length + '件（¥' + fmtYen(total) + '）</span><span class="go">一覧を見る ›</span></button>';
+  } else {
+    sumEl.hidden = true;
+    sumEl.innerHTML = "";
+  }
+
+  bar.hidden = !betMode;
+  if (!betMode) return;
+  const rc = rcOf(currentTrack, selectedR);
+  const usePad = !(rc && rc.horses && rc.horses.length);
+  const builtKey = betBarKey + "|" + nums.join(",") + "|" + (usePad ? "p" : "t");
+  if (bar.dataset.builtKey !== builtKey) {
+    buildBetBar(nums, usePad, builtKey);
+  }
+  syncBetBar();
+}
+function buildBetBar(nums, usePad, builtKey) {
+  const bar = document.getElementById("ipBetBar");
+  if (!bar) return;
+  const typeHtml = BET_TYPES.map(t =>
+    '<button type="button" class="bb-type' + (betType === t.key ? " on" : "") + '" data-bet-type="' + t.key + '" aria-pressed="' + (betType === t.key) + '">' +
+      (t.rec ? '<span class="rec">★</span>' : '') + esc(t.label) + '</button>'
+  ).join("");
+  const padHtml = usePad
+    ? '<div class="bb-pad" role="group" aria-label="馬番">' + nums.map(n =>
+        '<button type="button" class="bb-pad-btn" data-bb-pad="' + n + '" aria-pressed="false">' + n + '</button>').join("") + '</div>'
+    : "";
+  bar.innerHTML =
+    '<div class="bb-head"><span class="bb-title">🎫 買い目を作る</span><button type="button" class="bb-close" data-bb-close>閉じる</button></div>' +
+    '<div class="bb-label">券種<span class="bb-rec">★＝おすすめ（ワイドBOXは5頭選ぶと自動10点）</span></div>' +
+    '<div class="bb-types" role="group" aria-label="券種">' + typeHtml + '</div>' +
+    (usePad ? '<div class="bb-label" style="display:block;margin-top:6px">馬番をタップして選択</div>' + padHtml : '') +
+    '<div class="bb-selrow"><div class="bb-sel" id="bbSel"></div><button type="button" class="bb-mini" id="bbClearSel">選択クリア</button></div>' +
+    '<div class="bb-row"><span class="bb-label">1点金額（100円単位）</span><div class="bb-stepper">' +
+      '<button type="button" class="bb-step" id="bbMinus" aria-label="100円減らす">−</button>' +
+      '<input type="number" class="bb-num" id="bbUnit" inputmode="numeric" min="100" step="100" aria-label="1点金額（円）" value="' + betUnit + '">' +
+      '<button type="button" class="bb-step" id="bbPlus" aria-label="100円増やす">＋</button>' +
+    '</div></div>' +
+    '<div class="bb-row" id="bbPtsRow"' + (betType === "memo" ? "" : " hidden") + '><span class="bb-label">点数（自由メモ）</span><div class="bb-stepper">' +
+      '<button type="button" class="bb-step" id="bbPtsMinus" aria-label="点数を減らす">−</button>' +
+      '<input type="number" class="bb-num" id="bbPts" inputmode="numeric" min="1" step="1" aria-label="点数" value="' + betMemoPoints + '">' +
+      '<button type="button" class="bb-step" id="bbPtsPlus" aria-label="点数を増やす">＋</button>' +
+    '</div></div>' +
+    '<div class="bb-result" id="bbResult"></div>' +
+    '<input type="text" class="bb-memo" id="bbMemo" maxlength="80" placeholder="メモ（任意）例：道悪なら外5頭・軸⑫" value="' + esc(betMemo) + '" aria-label="買い目のメモ">' +
+    '<button type="button" class="bb-save" id="bbSave">この買い目を保存</button>' +
+    '<div class="bb-hint" id="bbHint"></div>';
+  bar.dataset.builtKey = builtKey;
+}
+function syncBetBar() {
+  if (!betMode) return;
+  const selEl = document.getElementById("bbSel");
+  if (!selEl) return;
+  const t = betTypeDef(betType);
+  const n = betSel.length;
+  document.querySelectorAll("#ipBetBar [data-bet-type]").forEach(b => {
+    const on = b.getAttribute("data-bet-type") === betType;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  document.querySelectorAll("#ipBetBar [data-bb-pad]").forEach(b => {
+    const on = betSel.indexOf(Number(b.getAttribute("data-bb-pad"))) >= 0;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (!n) {
+    selEl.innerHTML = '<span class="none">馬番をタップして選択（0頭）</span>';
+  } else {
+    selEl.innerHTML = betSel.map(x => '<span class="sb">' + circledNum(x) + '</span>').join("") + '<span class="cnt">' + n + '頭</span>';
+  }
+  const ptsRow = document.getElementById("bbPtsRow");
+  if (ptsRow) ptsRow.hidden = betType !== "memo";
+  const unitInp = document.getElementById("bbUnit");
+  if (unitInp && document.activeElement !== unitInp) unitInp.value = betUnit;
+  const ptsInp = document.getElementById("bbPts");
+  if (ptsInp && document.activeElement !== ptsInp) ptsInp.value = betMemoPoints;
+
+  const calc = calcBet(betType, n, betMemoPoints);
+  const unit = betUnit;
+  let ok = calc.ok;
+  let note = "";
+  if (betType === "memo") {
+    ok = ok && (betMemo.trim().length > 0 || n > 0);
+    note = ok ? "自由メモ：メモ＋点数で保存（馬番は任意）" : "メモを入力するか馬番を選んでください";
+  } else if (t.fixed) {
+    if (n === t.fixed) {
+      note = betType === "trifecta"
+        ? "3連単：タップした順番がそのまま着順（1着→2着→3着）"
+        : t.label + "：" + t.fixed + "頭選択で1点";
+    } else {
+      note = "あと" + Math.max(0, t.fixed - n) + "頭選んでください（" + t.label + "は" + t.fixed + "頭）";
+    }
+  } else if (n < t.min) {
+    note = (t.min - n) + "頭以上選んでください（" + t.label + "）";
+  } else if (t.how === "nC2") {
+    note = t.label + "：" + n + "頭BOX → " + n + "C2 = " + calc.points + "点";
+  } else if (t.how === "nC3") {
+    note = t.label + "：" + n + "頭BOX → " + n + "C3 = " + calc.points + "点";
+  } else {
+    note = t.label + "：" + n + "頭 → " + calc.points + "点";
+  }
+  const res = document.getElementById("bbResult");
+  if (res) {
+    if (ok) {
+      res.innerHTML = '<div class="bb-res-main"><b>' + calc.points + '点</b> × ¥' + fmtYen(unit) + ' = <b class="bb-total">¥' + fmtYen(calc.points * unit) + '</b></div>' +
+        '<div class="bb-res-note">' + esc(note) + '</div>';
+    } else {
+      res.innerHTML = '<div class="bb-res-main">— 点 / ¥0</div><div class="bb-res-note">' + esc(note) + '</div>';
+    }
+  }
+  const saveBtn = document.getElementById("bbSave");
+  if (saveBtn) {
+    saveBtn.disabled = !ok;
+    saveBtn.textContent = ok ? ("この買い目を保存（¥" + fmtYen(calc.points * unit) + "）") : "この買い目を保存";
+  }
+  const hint = document.getElementById("bbHint");
+  if (hint) {
+    if (betType === "trifecta") hint.textContent = "※3連単は馬番をタップした順に「1着→2着→3着」として保存します。";
+    else if (betType === "memo") hint.textContent = "※自由メモは点数を自由に入力できます（馬番なしでも保存可）。";
+    else hint.textContent = "";
+  }
+}
+function toggleBetMode(force) {
+  const next = typeof force === "boolean" ? force : !betMode;
+  if (next === betMode) return;
+  betMode = next;
+  const bar = document.getElementById("ipBetBar");
+  if (bar) bar.dataset.builtKey = "";
+  if (betMode) {
+    betSel = [];
+    betMemo = "";
+    betMemoPoints = 1;
+    ipExpanded = null;
+  }
+  renderInline();
+  if (betMode) scrollToInline();
+}
+function toggleBetHorse(num) {
+  if (!num) return;
+  const t = betTypeDef(betType);
+  const ix = betSel.indexOf(num);
+  if (ix >= 0) {
+    betSel.splice(ix, 1);
+  } else {
+    if (t.fixed && betSel.length >= t.fixed) {
+      showToast(t.label + "は" + t.fixed + "頭まで選択できます（「選択クリア」でも解除できます）");
+      return;
+    }
+    betSel.push(num);
+  }
+  renderInline();
+}
+function setBetType(key) {
+  if (!BET_TYPES.some(t => t.key === key) || betType === key) return;
+  betType = key;
+  const t = betTypeDef(key);
+  if (t.fixed && betSel.length > t.fixed) {
+    betSel = betSel.slice(betSel.length - t.fixed);
+    showToast(t.label + "は" + t.fixed + "頭なので最後に選んだ" + t.fixed + "頭を残しました");
+    renderInline();
+    return;
+  }
+  syncBetBar();
+}
+function changeUnit(delta) {
+  betUnit = clampUnit(betUnit + delta);
+  const inp = document.getElementById("bbUnit");
+  if (inp) inp.value = betUnit;
+  syncBetBar();
+}
+function changeMemoPoints(delta) {
+  betMemoPoints = sanitizePoints(betMemoPoints + delta);
+  const inp = document.getElementById("bbPts");
+  if (inp) inp.value = betMemoPoints;
+  syncBetBar();
+}
+function addBetFromBuilder() {
+  const race = currentRaceObj();
+  if (!DATA || !race) return;
+  const t = betTypeDef(betType);
+  const calc = calcBet(betType, betSel.length, betMemoPoints);
+  if (!calc.ok) return;
+  if (betType === "memo" && !betMemo.trim() && !betSel.length) return;
+  const unit = clampUnit(betUnit);
+  const total = calc.points * unit;
+  const nums = betType === "trifecta" ? betSel.slice() : betSel.slice().sort((a, b) => a - b);
+  const bet = {
+    id: genBetId(),
+    date: DATA.date,
+    track: currentTrack,
+    r: race.r,
+    raceName: race.name || "",
+    raceTime: race.time || "",
+    createdAt: new Date().toISOString(),
+    type: betType,
+    typeLabel: t.label,
+    nums: nums,
+    points: calc.points,
+    unit: unit,
+    total: total,
+    memo: betMemo.trim().slice(0, 80),
+    purchased: false,
+    result: null,
+    payout: 0,
+    resultMemo: ""
+  };
+  BETS.push(bet);
+  if (!saveBets()) { BETS.pop(); return; }
+  betSel = [];
+  betMemo = "";
+  betMemoPoints = 1;
+  const bar = document.getElementById("ipBetBar");
+  if (bar) bar.dataset.builtKey = "";
+  showToast("保存しました：" + currentTrack + race.r + "R " + t.label + " " + calc.points + "点 ¥" + fmtYen(total));
+  renderInline();
+  refreshBetIndicators();
+}
+function openBetsViewForCurrent() {
+  if (DATA) betListDate = DATA.date;
+  setView("bets");
+}
+
+/* ---- 買い目一覧ビュー ---- */
+function betDatesUnion() {
+  const today = DATA ? DATA.date : todayJstStr();
+  const set = new Set(BETS.map(b => b.date));
+  set.add(today);
+  return Array.from(set).sort().reverse();
+}
+function betStats(date) {
+  const list = betsForDate(date);
+  let invest = 0, payout = 0, purchased = 0, settled = 0, hit = 0;
+  list.forEach(b => {
+    invest += Number(b.total) || 0;
+    if (b.result === "hit") { payout += Number(b.payout) || 0; hit++; settled++; }
+    else if (b.result === "miss") { settled++; }
+    if (b.purchased) purchased++;
+  });
+  return { count: list.length, invest: invest, payout: payout, profit: payout - invest, roi: invest > 0 ? (payout / invest * 100) : null, purchased: purchased, settled: settled, hit: hit };
+}
+function bvStatsHtml(date) {
+  const st = betStats(date);
+  const sign = st.profit > 0 ? "+" : (st.profit < 0 ? "−" : "±");
+  const pCls = st.profit > 0 ? "plus" : (st.profit < 0 ? "minus" : "");
+  const roiCls = st.roi == null ? "" : (st.roi >= 100 ? "plus" : "minus");
+  return '<div class="bv-stat"><span class="lb">投資合計</span><span class="val">¥' + fmtYen(st.invest) + '</span></div>' +
+    '<div class="bv-stat"><span class="lb">払戻合計</span><span class="val">¥' + fmtYen(st.payout) + '</span></div>' +
+    '<div class="bv-stat"><span class="lb">収支（払戻−投資）</span><span class="val ' + pCls + '">' + sign + '¥' + fmtYen(Math.abs(st.profit)) + '</span></div>' +
+    '<div class="bv-stat"><span class="lb">回収率（払戻÷投資）</span><span class="val ' + roiCls + '">' + (st.roi == null ? "—" : st.roi.toFixed(1) + "%") + '</span></div>';
+}
+function updateBvStatsDom() {
+  const d = betListDate || (DATA ? DATA.date : todayJstStr());
+  const st = betStats(d);
+  const sEl = document.getElementById("bvStats");
+  if (sEl) sEl.innerHTML = bvStatsHtml(d);
+  const cEl = document.getElementById("bvCount");
+  if (cEl) cEl.textContent = "買い目 " + st.count + "件・購入済 " + st.purchased + "件・結果記録 " + st.settled + "件";
+  const cd = document.getElementById("bvClearDate");
+  if (cd) cd.hidden = st.count === 0;
+}
+function fmtTimeMins(t) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ""));
+  if (!m) return 9999;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+function betCardHtml(b) {
+  const t = betTypeDef(b.type);
+  const label = b.typeLabel || t.label;
+  const res = b.result;
+  const isBox = /_box$/.test(b.type);
+  const created = jstHm(b.createdAt);
+  return '<article class="bv-bet' + (b.purchased ? " purchased" : "") + (res === "hit" ? " hit" : (res === "miss" ? " miss" : "")) + '" data-bet-id="' + esc(b.id) + '">' +
+    '<div class="bv-bet-top">' +
+      '<span class="bv-type">' + esc(label) + '</span>' +
+      '<span class="bv-nums">' + esc(betNumsText(b)) + '</span>' +
+      '<span class="bv-created">' + esc(created) + '作成</span>' +
+    '</div>' +
+    '<div class="bv-calc-line">' +
+      (isBox && b.nums.length ? esc(b.nums.length + "頭BOX ・ ") : "") +
+      esc(b.points) + '点 × ¥' + fmtYen(b.unit) + ' = <b>¥' + fmtYen(b.total) + '</b>' +
+    '</div>' +
+    (b.memo ? '<div class="bv-memo-line">メモ：' + esc(b.memo) + '</div>' : '') +
+    '<div class="bv-check-row">' +
+      '<label class="bv-purchased"><input type="checkbox" data-bv-check="' + esc(b.id) + '"' + (b.purchased ? " checked" : "") + '><span>購入済</span></label>' +
+      '<div class="bv-res-row">' +
+        '<span class="bv-res-label">結果</span>' +
+        '<button type="button" class="bv-res-btn hit" data-bv-res="hit" data-id="' + esc(b.id) + '" aria-pressed="' + (res === "hit") + '">的中</button>' +
+        '<button type="button" class="bv-res-btn miss" data-bv-res="miss" data-id="' + esc(b.id) + '" aria-pressed="' + (res === "miss") + '">ハズレ</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="bv-pay-row">' +
+      '<label>払戻 <input type="number" class="bv-pay-input" data-bv-payout="' + esc(b.id) + '" inputmode="numeric" min="0" step="10" placeholder="0" value="' + (b.payout ? esc(b.payout) : "") + '"' + (res === "hit" ? "" : " disabled") + ' aria-label="払戻金額（円）"> 円</label>' +
+      '<span class="bv-pay-hint">' + (res === "hit" ? "" : "「的中」を選ぶと入力できます") + '</span>' +
+    '</div>' +
+    '<input type="text" class="bv-rmemo" data-bv-rmemo="' + esc(b.id) + '" maxlength="80" placeholder="結果メモ（任意）例：2-5-8 的中・ワイド3.4倍" value="' + esc(b.resultMemo || "") + '" aria-label="結果メモ">' +
+    (betDelConfirmId === b.id
+      ? '<div class="bv-del-confirm"><div>この買い目を削除しますか？</div><div class="bv-actions">' +
+          '<button type="button" class="bv-act del" data-bv-del-yes="' + esc(b.id) + '">削除する</button>' +
+          '<button type="button" class="bv-act" data-bv-del-no="' + esc(b.id) + '">キャンセル</button>' +
+        '</div></div>'
+      : '<div class="bv-actions">' +
+          '<button type="button" class="bv-act" data-bv-copy="' + esc(b.id) + '">コピー</button>' +
+          '<button type="button" class="bv-act del" data-bv-del="' + esc(b.id) + '">削除</button>' +
+        '</div>') +
+  '</article>';
+}
+function renderBetsView() {
+  const listEl = document.getElementById("bvList");
+  const selEl = document.getElementById("bvDate");
+  if (!listEl || !selEl) return;
+  const today = DATA ? DATA.date : todayJstStr();
+  let dates = betDatesUnion();
+  if (!betListDate) betListDate = today;
+  if (!dates.includes(betListDate)) betListDate = today;
+  if (betClearConfirmDate && betClearConfirmDate !== betListDate) betClearConfirmDate = null;
+
+  selEl.innerHTML = dates.map(d => {
+    const st = betStats(d);
+    const label = dateLabelShort(d) + (d === today ? "・今日" : "") + "　" + st.count + "件・¥" + fmtYen(st.invest);
+    return '<option value="' + esc(d) + '"' + (d === betListDate ? " selected" : "") + '>' + esc(label) + '</option>';
+  }).join("");
+
+  updateBvStatsDom();
+
+  const cc = document.getElementById("bvClearConfirm");
+  if (cc) {
+    if (betClearConfirmDate === betListDate) {
+      const st = betStats(betListDate);
+      cc.hidden = false;
+      cc.innerHTML = '<div>' + esc(dateLabelShort(betListDate)) + ' の買い目 <b>' + st.count + '件（¥' + fmtYen(st.invest) + '）</b>をすべて削除しますか？<br>この操作は元に戻せません。</div>' +
+        '<div class="row"><button type="button" class="del" data-bv-clear-yes>すべて削除する</button><button type="button" data-bv-clear-no>キャンセル</button></div>';
+    } else {
+      cc.hidden = true;
+      cc.innerHTML = "";
+    }
+  }
+
+  const list = betsForDate(betListDate);
+  if (!list.length) {
+    listEl.innerHTML = '<div class="bv-empty">' + esc(dateLabelShort(betListDate)) + ' の買い目はまだありません。<br>「この場の出馬表」でレースを開き、<b>「買い目を作る」</b>から馬番を選んで保存できます。</div>';
+    return;
+  }
+  const groups = new Map();
+  list.forEach(b => {
+    const k = b.track + "_" + b.r;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(b);
+  });
+  const arr = Array.from(groups.values()).map(g => g.slice().sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))));
+  arr.sort((a, b) => {
+    const ta = fmtTimeMins(a[0].raceTime), tb = fmtTimeMins(b[0].raceTime);
+    if (ta !== tb) return ta - tb;
+    const tc = String(a[0].track || "").localeCompare(String(b[0].track || ""));
+    if (tc) return tc;
+    return (a[0].r || 0) - (b[0].r || 0);
+  });
+  listEl.innerHTML = arr.map(g => {
+    const b0 = g[0];
+    let gTotal = 0;
+    g.forEach(b => { gTotal += Number(b.total) || 0; });
+    return '<section class="bv-race" data-race="' + esc(b0.track + "_" + b0.r) + '">' +
+      '<div class="bv-race-head">' +
+        '<span class="bv-race-name">' + esc(b0.track + " " + b0.r + "R" + (b0.raceName ? " " + b0.raceName : "")) + '</span>' +
+        '<span class="bv-race-meta">' + (b0.raceTime ? esc(b0.raceTime) + "発走・" : "") + g.length + '件・¥' + fmtYen(gTotal) + '</span>' +
+      '</div>' +
+      g.map(betCardHtml).join("") +
+    '</section>';
+  }).join("");
+}
+function betCopyText(b) {
+  const head = [dateLabelShort(b.date), b.track + " " + b.r + "R", b.raceTime ? b.raceTime + "発走" : "", b.raceName || ""].filter(Boolean).join(" ");
+  const t = betTypeDef(b.type);
+  const isBox = /_box$/.test(b.type);
+  const lines = [];
+  lines.push("【" + head + "】");
+  lines.push((b.typeLabel || t.label) + " " + betNumsText(b) + (isBox && b.nums.length ? "（" + b.nums.length + "頭BOX）" : ""));
+  lines.push(b.points + "点 × ¥" + fmtYen(b.unit) + " = ¥" + fmtYen(b.total));
+  if (b.memo) lines.push("メモ: " + b.memo);
+  if (b.result === "hit") lines.push("結果: 的中" + (b.payout ? " 払戻¥" + fmtYen(b.payout) : "") + (b.resultMemo ? " " + b.resultMemo : ""));
+  else if (b.result === "miss") lines.push("結果: ハズレ" + (b.resultMemo ? " " + b.resultMemo : ""));
+  return lines.join("\n");
+}
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+function exportBets() {
+  if (!BETS.length) { showToast("エクスポートする買い目がありません"); return; }
+  const payload = { app: "narlive_bets", version: 1, exported_at: new Date().toISOString(), count: BETS.length, bets: BETS };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const n = nowJst();
+  a.href = url;
+  a.download = "narlive_bets_" + ((DATA && DATA.date) || todayJstStr()) + "_" + pad(n.h) + pad(n.m) + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 3000);
+  showToast("JSONをエクスポートしました（" + BETS.length + "件）");
+}
+async function handleImportFile(e) {
+  const input = e.target;
+  const f = input && input.files && input.files[0];
+  if (input) input.value = "";
+  if (!f) return;
+  if (f.size > 2 * 1024 * 1024) { showToast("ファイルが大きすぎます（2MBまで）"); return; }
+  try {
+    const txt = await f.text();
+    const json = JSON.parse(txt);
+    const arr = Array.isArray(json) ? json : (json && Array.isArray(json.bets) ? json.bets : null);
+    if (!arr) throw new Error("bets データが見つかりません");
+    let added = 0, updated = 0, skipped = 0;
+    arr.forEach(raw => {
+      const b = sanitizeBet(raw);
+      if (!b) { skipped++; return; }
+      const ix = BETS.findIndex(x => x.id === b.id);
+      if (ix >= 0) { BETS[ix] = b; updated++; } else { BETS.push(b); added++; }
+    });
+    if (!added && !updated) throw new Error("読み込める買い目がありませんでした");
+    saveBets();
+    refreshBetIndicators();
+    if (viewMode === "bets") renderBetsView();
+    showToast("インポートしました（追加" + added + "件" + (updated ? "・更新" + updated + "件" : "") + (skipped ? "・無効" + skipped + "件" : "") + "）");
+  } catch (err) {
+    console.warn("bets import failed:", err);
+    showToast("インポートできませんでした：" + (err && err.message ? err.message : "JSON形式エラー"));
+  }
+}
+
+/* ---- ビュー切替（この場の出馬表 ⇔ 全場タイムテーブル ⇔ 買い目） ---- */
+function applyViewUI() {
+  const inl = document.getElementById("inlinePanel");
+  const all = document.getElementById("allView");
+  const bv = document.getElementById("betsView");
+  inl.hidden = viewMode !== "inline";
+  all.hidden = viewMode !== "all";
+  if (bv) bv.hidden = viewMode !== "bets";
+  [
+    ["viewInline", "inline"],
+    ["viewAll", "all"],
+    ["viewBets", "bets"]
+  ].forEach(pair => {
+    const b = document.getElementById(pair[0]);
+    if (!b) return;
+    const on = viewMode === pair[1];
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+}
+function setView(mode, opts) {
+  opts = opts || {};
+  viewMode = mode === "all" ? "all" : (mode === "bets" ? "bets" : "inline");
+  try { localStorage.setItem(ST_VIEW, viewMode); } catch (e) {}
+  applyViewUI();
+  if (viewMode === "inline") {
+    renderRaceChips(nowJst());
+    renderInline();
+  } else if (viewMode === "all") {
+    lastListKey = "";
+    lastMinKey = -1;
+    tick();
+  } else {
+    renderBetsView();
+    updateBetsTabSub();
+  }
+  if (!opts.keepScroll) window.scrollTo({ top: 0, behavior: opts.instant ? "auto" : "smooth" });
+}
+
+/* ---- events ---- */
+document.getElementById("raceChips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".rchip");
+  if (!chip || !DATA || !currentTrack) return;
+  const r = Number(chip.getAttribute("data-r"));
+  if (!r) return;
+  if (r === selectedR && viewMode === "inline") return;
+  selectedR = r;
+  selAuto = false;
+  ipExpanded = null;
+  if (viewMode !== "inline") setView("inline", { keepScroll: true });
+  renderRaceChips(nowJst());
+  renderInline();
+  updateTopSubline(nowJst());
+  scrollToInline();
+});
+
+document.querySelector(".view-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".view-tab");
+  if (!b) return;
+  setView(b.getAttribute("data-view"));
+});
+
+document.getElementById("inlinePanel").addEventListener("click", (e) => {
+  if (e.target.closest("#ipBetBtn")) { toggleBetMode(); return; }
+  if (e.target.closest("#ipBetSummaryBtn")) { openBetsViewForCurrent(); return; }
+  if (e.target.closest("[data-bb-close]")) { toggleBetMode(false); return; }
+  const typeBtn = e.target.closest("[data-bet-type]");
+  if (typeBtn) { setBetType(typeBtn.getAttribute("data-bet-type")); return; }
+  if (e.target.closest("#bbClearSel")) {
+    betSel = [];
+    renderInline();
+    return;
+  }
+  if (e.target.closest("#bbMinus")) { changeUnit(-100); return; }
+  if (e.target.closest("#bbPlus")) { changeUnit(100); return; }
+  if (e.target.closest("#bbPtsMinus")) { changeMemoPoints(-1); return; }
+  if (e.target.closest("#bbPtsPlus")) { changeMemoPoints(1); return; }
+  const padBtn = e.target.closest("[data-bb-pad]");
+  if (padBtn) { toggleBetHorse(Number(padBtn.getAttribute("data-bb-pad"))); return; }
+  if (e.target.closest("#bbSave")) { addBetFromBuilder(); return; }
+  const pickBtn = e.target.closest("[data-bet-pick]");
+  if (pickBtn) { toggleBetHorse(Number(pickBtn.getAttribute("data-bet-pick"))); return; }
+  const modeBtn = e.target.closest("[data-ip-mode]");
+  if (modeBtn) {
+    const m = modeBtn.getAttribute("data-ip-mode");
+    if (m !== ipMode) { ipMode = m; ipExpanded = null; renderInline(); }
+    return;
+  }
+  if (e.target.closest("#ipFormationBtn")) {
+    ipFormationOpen = !ipFormationOpen;
+    renderInline();
+    return;
+  }
+  const row = e.target.closest(".ct-row");
+  if (row) {
+    const num = Number(row.getAttribute("data-horse-num"));
+    if (betMode) { toggleBetHorse(num); return; }
+    ipExpanded = (ipExpanded === num) ? null : num;
+    renderInline();
+    return;
+  }
+});
+document.getElementById("inlinePanel").addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === "bbMemo") { betMemo = t.value; syncBetBar(); return; }
+  if (t.id === "bbUnit") { betUnit = clampUnit(t.value); syncBetBar(); return; }
+  if (t.id === "bbPts") { betMemoPoints = sanitizePoints(t.value); syncBetBar(); return; }
+});
+document.getElementById("inlinePanel").addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === "bbUnit") { betUnit = clampUnit(t.value); t.value = betUnit; syncBetBar(); return; }
+  if (t.id === "bbPts") { betMemoPoints = sanitizePoints(t.value); t.value = betMemoPoints; syncBetBar(); return; }
+});
+
+/* ---- 買い目一覧ビューの操作 ---- */
+const betsViewEl = document.getElementById("betsView");
+betsViewEl.addEventListener("click", async (e) => {
+  if (e.target.closest("#bvExport")) { exportBets(); return; }
+  if (e.target.closest("#bvImportBtn")) { const f = document.getElementById("bvImportFile"); if (f) f.click(); return; }
+  if (e.target.closest("#bvClearDate")) {
+    if (betListDate) { betClearConfirmDate = betListDate; betDelConfirmId = null; renderBetsView(); }
+    return;
+  }
+  if (e.target.closest("[data-bv-clear-no]")) { betClearConfirmDate = null; renderBetsView(); return; }
+  if (e.target.closest("[data-bv-clear-yes]")) {
+    const d = betClearConfirmDate;
+    if (d) { BETS = BETS.filter(b => b.date !== d); saveBets(); }
+    betClearConfirmDate = null;
+    betDelConfirmId = null;
+    showToast(d ? dateLabelShort(d) + " の買い目を削除しました" : "削除しました");
+    refreshBetIndicators();
+    renderBetsView();
+    return;
+  }
+  const cp = e.target.closest("[data-bv-copy]");
+  if (cp) {
+    const b = BETS.find(x => x.id === cp.getAttribute("data-bv-copy"));
+    if (!b) return;
+    const ok = await copyToClipboard(betCopyText(b));
+    showToast(ok ? "買い目をコピーしました" : "コピーできませんでした");
+    return;
+  }
+  const del = e.target.closest("[data-bv-del]");
+  if (del) { betDelConfirmId = del.getAttribute("data-bv-del"); betClearConfirmDate = null; renderBetsView(); return; }
+  if (e.target.closest("[data-bv-del-no]")) { betDelConfirmId = null; renderBetsView(); return; }
+  const dy = e.target.closest("[data-bv-del-yes]");
+  if (dy) {
+    const id = dy.getAttribute("data-bv-del-yes");
+    BETS = BETS.filter(b => b.id !== id);
+    betDelConfirmId = null;
+    saveBets();
+    showToast("買い目を削除しました");
+    refreshBetIndicators();
+    renderBetsView();
+    return;
+  }
+  const rb = e.target.closest("[data-bv-res]");
+  if (rb) {
+    const id = rb.getAttribute("data-id");
+    const kind = rb.getAttribute("data-bv-res");
+    const b = BETS.find(x => x.id === id);
+    if (!b) return;
+    if (b.result === kind) { b.result = null; b.payout = 0; }
+    else if (kind === "hit") { b.result = "hit"; }
+    else { b.result = "miss"; b.payout = 0; }
+    saveBets();
+    renderBetsView();
+    return;
+  }
+});
+betsViewEl.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t) return;
+  if (t.id === "bvDate") { betListDate = t.value; betDelConfirmId = null; betClearConfirmDate = null; renderBetsView(); return; }
+  if (t.id === "bvImportFile") { handleImportFile(e); return; }
+  const ck = t.closest && t.closest("[data-bv-check]");
+  if (ck) {
+    const b = BETS.find(x => x.id === ck.getAttribute("data-bv-check"));
+    if (b) { b.purchased = !!ck.checked; saveBets(); renderBetsView(); }
+    return;
+  }
+  const pay = t.closest && t.closest("[data-bv-payout]");
+  if (pay) {
+    const b = BETS.find(x => x.id === pay.getAttribute("data-bv-payout"));
+    if (b) {
+      b.payout = sanitizePayout(t.value);
+      saveBets();
+      t.value = b.payout ? b.payout : "";
+      updateBvStatsDom();
+    }
+  }
+});
+betsViewEl.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const pay = t.closest("[data-bv-payout]");
+  if (pay) {
+    const b = BETS.find(x => x.id === pay.getAttribute("data-bv-payout"));
+    if (b) { b.payout = sanitizePayout(t.value); saveBets(); updateBvStatsDom(); }
+    return;
+  }
+  const rm = t.closest("[data-bv-rmemo]");
+  if (rm) {
+    const b = BETS.find(x => x.id === rm.getAttribute("data-bv-rmemo"));
+    if (b) { b.resultMemo = rm.value.slice(0, 80); saveBets(); }
+  }
+});
+
+document.getElementById("tabs").addEventListener("click", (e) => {
+  const btn = e.target.closest(".tab");
+  if (!btn) return;
+  const track = btn.dataset.track;
+  if (track === currentTrack && !currentSub) {
+    showToast(track + "の映像を表示中です");
+    if (compact) setCompact(false);
+    return;
+  }
+  setSource(track, null, { autoplay: true, expand: true });
+  const t = TRACKS[track] || {};
+  showToast(track + (t.video_id ? "のYouTubeライブに切り替えました" : "の配信情報を表示しています"));
+});
+
+document.getElementById("pbSub").addEventListener("click", (e) => {
+  const chip = e.target.closest(".sub-chip");
+  if (!chip || !currentTrack) return;
+  e.stopPropagation();
+  const sub = chip.dataset.sub;
+  if (sub === "__main__") {
+    setSource(currentTrack, null, { autoplay: true, expand: true });
+    showToast(currentTrack + "のメイン映像に戻りました");
+    return;
+  }
+  if (currentSub === sub) {
+    setSource(currentTrack, null, { autoplay: true, expand: true });
+    showToast("メイン映像に戻りました");
+    return;
+  }
+  setSource(currentTrack, sub, { autoplay: true, expand: true });
+  showToast("サブ配信に切り替えました");
+});
+
+document.getElementById("raceList").addEventListener("click", (e) => {
+  const l3Btn = e.target.closest(".l3-btn");
+  if (l3Btn) {
+    e.stopPropagation();
+    const race = RACES.find(r => r.id === l3Btn.dataset.l3Open);
+    if (race) openL3(race.track, race.r);
+    return;
+  }
+  const favBtn = e.target.closest(".fav-btn");
+  if (favBtn) {
+    e.stopPropagation();
+    if (!DATA) return;
+    const id = favBtn.dataset.fav;
+    const k = favKey(id);
+    if (favs.has(k)) favs.delete(k); else favs.add(k);
+    saveFavs();
+    lastListKey = "";
+    tick();
+    return;
+  }
+  if (e.target.closest("a")) return;
+  const btn = e.target.closest(".row-main");
+  if (!btn) return;
+  const track = btn.dataset.track;
+  const race = RACES.find(r => r.id === btn.dataset.id);
+  if (track === currentTrack && !currentSub) {
+    showToast(track + "の映像を表示中です（" + (race ? race.time + " " + race.track + race.r + "R" : "") + "）");
+    if (compact) setCompact(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  setSource(track, null, { autoplay: true, expand: true, scrollTop: true });
+  showToast(track + "のYouTubeライブに切り替えました" + (race ? "（" + race.r + "R " + race.name + "）" : ""));
+});
+
+document.getElementById("autoBtn").addEventListener("click", () => {
+  autoSwitch = !autoSwitch;
+  try { localStorage.setItem(ST_AUTO, autoSwitch ? "1" : "0"); } catch (e) {}
+  updateAutoUI();
+  if (autoSwitch) {
+    showToast("自動切替をONにしました。各レース発走3分前にその場の映像へ切り替わります");
+    checkAutoSwitch(nowJst());
+  } else {
+    showToast("自動切替をOFFにしました");
+  }
+});
+
+document.getElementById("collapseBtn").addEventListener("click", () => {
+  setCompact(!compact);
+});
+
+document.getElementById("toggleUpcoming").addEventListener("click", () => {
+  onlyUpcoming = !onlyUpcoming;
+  sessionStorage.setItem(ST_UPCOMING, onlyUpcoming ? "1" : "0");
+  updateFilterUI();
+  lastListKey = "";
+  tick();
+});
+
+document.getElementById("toggleStar").addEventListener("click", () => {
+  onlyStar = !onlyStar;
+  try { localStorage.setItem(ST_STAR_ONLY, onlyStar ? "1" : "0"); } catch (e) {}
+  updateFilterUI();
+  lastListKey = "";
+  tick();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    if (AUTH && !UNLOCKED) return;
+    loadData(false);
+    lastListKey = "";
+    tick();
+  }
+});
+
+/* ---- 合言葉ゲート・L3シートの操作 ---- */
+document.getElementById("gateForm").addEventListener("submit", handleGateSubmit);
+document.getElementById("gateEye").addEventListener("click", () => {
+  const inp = document.getElementById("gatePass");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  document.getElementById("gateEye").textContent = show ? "隠す" : "表示";
+  try { inp.focus(); } catch (e) {}
+});
+document.getElementById("lockBtn").addEventListener("click", () => { if (AUTH) lockApp(true); });
+
+document.getElementById("l3Close").addEventListener("click", closeL3);
+document.getElementById("l3Sheet").addEventListener("click", (e) => {
+  const sb = e.target.closest("[data-l3-sort]");
+  if (sb && L3_OPEN) {
+    const want = sb.getAttribute("data-l3-sort");
+    if (want !== L3_SORT) {
+      L3_SORT = want;
+      openL3(L3_OPEN.track, L3_OPEN.r, { keepScroll: true, keepSort: true });
+    }
+    return;
+  }
+  const nav = e.target.closest("#l3Prev, #l3Next");
+  if (nav && L3_OPEN && !nav.disabled && nav.getAttribute("data-r")) {
+    openL3(L3_OPEN.track, Number(nav.getAttribute("data-r")));
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && L3_OPEN) closeL3();
+});
+
+/* ---- init ---- */
+document.getElementById("fileWarn").hidden = location.protocol !== "file:";
+try {
+  const sv = localStorage.getItem(ST_VIEW);
+  viewMode = (sv === "all" || sv === "bets") ? sv : "inline";
+} catch (e) { viewMode = "inline"; }
+loadBets();
+updateBetsTabSub();
+applyViewUI();
+updateAutoUI();
+updateFilterUI();
+syncScrollPadding();
+boot();
+tick();
+setInterval(tick, 1000);
+setInterval(() => { if (!AUTH || UNLOCKED) loadData(false); }, 5 * 60 * 1000);   // 5分ごとに today.json を再確認
+</script>
+</body>
+</html>

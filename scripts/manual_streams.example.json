@@ -1,0 +1,18 @@
+{
+  "_comment": "緊急時の手動指定用サンプル。scripts/manual_streams.json という名前で保存すると update_today.py が最優先で読み込みます（不要なら消してください）。日付キーは YYYY-MM-DD。",
+  "2026-12-29": {
+    "大井": {
+      "video_id": "JPLZcikOJk4",
+      "title": "TCKパドックまるごと＆レースライブチャンネル（2026/12/29)",
+      "status": "live",
+      "sub_streams": [
+        {
+          "label": "サブ: ウマきゅん",
+          "video_id": "vY9Y6OoRwxQ",
+          "title": "TCK公式LIVE「ウマきゅん」東京大賞典 2026/12/29",
+          "status": "live"
+        }
+      ]
+    }
+  }
+}
