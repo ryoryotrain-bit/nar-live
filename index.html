@@ -1903,6 +1903,108 @@
   .cd-line b { color: var(--text); font-weight: 800; }
   .ct-detail .past-list li { font-size: 11px; }
 
+  /* ===== 帯広B-L3（β版） ===== */
+  .bl3-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--redtop-soft);
+    color: var(--redtop);
+    border: 1px solid var(--redtop);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .bl3-badge[hidden] { display: none; }
+  .bl3-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 10px;
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .bl3-toolbar .seg button { min-height: 26px; padding: 0 9px; font-size: 10.5px; }
+  .bl3-note {
+    padding: 7px 10px 9px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.55;
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .bl3-note b { color: var(--text); }
+  .ct.banei .ct-head, .ct.banei .ct-row {
+    grid-template-columns: 24px 22px minmax(0, 1fr) 36px 46px 40px;
+  }
+  .ct.banei .c-rank {
+    text-align: center;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .ct.banei .ct-head .c-rank { font-family: inherit; font-size: 9px; text-align: center; }
+  .ct.banei .c-rank.top {
+    color: var(--redtop);
+    font-weight: 900;
+    background: var(--redtop-soft);
+    border-radius: 5px;
+    padding: 2px 1px;
+  }
+  .ct.banei .c-name { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.2; }
+  .ct.banei .c-name .nm { max-width: 100%; }
+  .ct.banei .c-name .nm-sub {
+    display: block;
+    max-width: 100%;
+    font-size: 8.5px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+  }
+  .ct.banei .c-kg {
+    text-align: right;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ct.banei .ct-head .c-kg, .ct.banei .ct-head .c-bl3 { font-family: inherit; font-size: 9px; font-weight: 800; }
+  .ct.banei .c-bl3 {
+    text-align: right;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 12.5px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .ct.banei .c-bl3.top {
+    color: var(--redtop);
+    font-weight: 900;
+    background: var(--redtop-soft);
+    border-radius: 5px;
+    padding: 2px 1px;
+  }
+  .ct.banei .c-jk .kg { white-space: nowrap; }
+  .hc.bl3 .hc-idx .v { color: var(--text); }
+  .hc.bl3.topidx .hc-idx .v { color: var(--redtop); }
+
   /* ===== 買い目保存システム ===== */
   .ip-btn.bet {
     min-height: 40px;
@@ -2382,6 +2484,7 @@
       <div class="ip-head">
         <div class="ip-title-row">
           <h2 class="ip-title" id="ipTitle">出馬表</h2>
+          <span class="bl3-badge" id="ipBl3Badge" hidden>帯広B-L3（β版）</span>
           <span class="next-badge" id="ipNextBadge" hidden>次レース</span>
         </div>
         <div class="ip-meta" id="ipMeta"></div>
@@ -2590,6 +2693,13 @@ let L3_DATE = null;
 let L3_PROMISE = null;
 let L3_OPEN = null;        // { track, r }
 let L3_SORT = "num";       // num=馬番順 / idx=指数順
+
+/* ---- 帯広B-L3（β版） ---- */
+let BL3 = null;            // data/l3/banei_{date}.json の中身
+let BL3_DATE = null;
+let BL3_PROMISE = null;
+let BL3_FAILED = null;
+let bl3Sort = "rank";      // rank=指数順 / num=馬番順
 
 /* ---- PDF出馬表（暗号化 .pdf.enc を復号して Blob URL で開く） ---- */
 let PDF_CACHE = {};        // 復号済みPDFのBlob URLキャッシュ（メモリのみ・ロックで破棄）
@@ -3519,6 +3629,8 @@ function lockApp(clearRemember) {
   document.getElementById("ipNote").hidden = true;
   document.getElementById("ipFormation").hidden = true;
   document.getElementById("ipNextBadge").hidden = true;
+  const ipBl3Badge = document.getElementById("ipBl3Badge");
+  if (ipBl3Badge) ipBl3Badge.hidden = true;
   const ipPdf = document.getElementById("ipPdfBtn");
   if (ipPdf) { ipPdf.hidden = true; ipPdf.disabled = true; ipPdf.textContent = "📄 PDF出馬表"; }
   document.getElementById("ipContent").innerHTML = "";
@@ -3602,7 +3714,8 @@ async function boot() {
 }
 
 /* ---- L3指数出馬表ビューア ---- */
-function resetL3() { L3 = null; L3_DATE = null; L3_PROMISE = null; clearPdfCache(); closePdfSheet(); }
+function resetL3() { L3 = null; L3_DATE = null; L3_PROMISE = null; clearPdfCache(); closePdfSheet(); resetBL3(); }
+function resetBL3() { BL3 = null; BL3_DATE = null; BL3_PROMISE = null; BL3_FAILED = null; }
 async function ensureL3() {
   if (!DATA) throw new Error("データが読み込まれていません");
   const date = DATA.date;
@@ -3632,6 +3745,163 @@ async function ensureL3() {
 function fmt1(v, d) {
   if (v == null || isNaN(v)) return "—";
   return Number(v).toFixed(d == null ? 1 : d);
+}
+/* ---- 帯広B-L3（β版）: 復号・取得 ---- */
+async function ensureBL3() {
+  if (!DATA) throw new Error("データが読み込まれていません");
+  const date = DATA.date;
+  if (BL3 && BL3_DATE === date) return BL3;
+  if (BL3_PROMISE && BL3_DATE === date) return BL3_PROMISE;
+  BL3_DATE = date;
+  BL3_PROMISE = (async () => {
+    let json;
+    if (AUTH) {
+      json = await fetchAndDecrypt("l3:banei_" + date);
+    } else {
+      const tr = (TRACKS && TRACKS["帯広"]) || {};
+      const file = (tr.bl3 && tr.bl3.file) || ("l3/banei_" + date + ".json");
+      const res = await fetch("data/" + file + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      json = await res.json();
+    }
+    BL3 = json;
+    return json;
+  })();
+  try {
+    return await BL3_PROMISE;
+  } catch (e) {
+    BL3_PROMISE = null; BL3_DATE = null; BL3_FAILED = date;
+    throw e;
+  }
+}
+function brcOf(track, r) {
+  if (!BL3 || !BL3.track || !BL3.track.races) return null;
+  if (DATA && BL3.date && BL3.date !== DATA.date) return null;
+  return BL3.track.races[String(r)] || null;
+}
+function baneiTrackHasBl3(track) {
+  const tr = TRACKS && track ? TRACKS[track] : null;
+  return !!(tr && tr.has_bl3);
+}
+function baneiMemoShort(h) {
+  const rc = h.recent || [];
+  if (!rc.length) return h.no_history ? "履歴なし（新馬等）" : "";
+  const top = rc.slice(0, 2).map(x => String(x).replace(/\s*\(\d+人気\)/, "").replace(/\s*\d+kg$/, "")).join(" → ");
+  return "近走 " + top;
+}
+function baneiDetailHtml(h) {
+  const top = !!h.top || Number(h.rank) === 1;
+  const tags = [];
+  if (top) tags.push('<span class="rank-chip top">B-L3 1位</span>');
+  if (h.no_history) tags.push('<span class="prov-chip">履歴なし</span>');
+  if (h.jockey_changed === true) tags.push('<span class="bdg warn">騎手 乗替（前走 ' + esc(h.prev_jockey || "—") + '）</span>');
+  if (h.jockey_changed === false) tags.push('<span class="bdg">騎手 継続</span>');
+  if (h.cls && h.prev_cls && h.cls !== h.prev_cls) tags.push('<span class="bdg">クラス ' + esc(h.prev_cls) + '→' + esc(h.cls) + '</span>');
+  const dkgTxt = h.dkg == null ? "—" : ((h.dkg > 0 ? "+" : "") + h.dkg + "kg");
+  const bwTxt = h.bw_diff == null ? "未発表（中立扱い）" : ((h.bw_diff > 0 ? "+" : "") + h.bw_diff + "kg" + (h.bw != null ? "（" + h.bw + "kg）" : ""));
+  const recent = h.recent || [];
+  return '<div class="ct-detail">' +
+    (tags.length ? '<div class="cd-tags">' + tags.join("") + '</div>' : '') +
+    '<div class="cd-grid">' +
+      '<span>B-L3指数 <b' + (top ? ' class="rt"' : '') + '>' + fmt1(h.bl3) + '</b>（' + esc(h.rank) + '位）</span>' +
+      '<span>補正総合 <b>' + fmt1(h.p0) + '</b></span>' +
+      '<span>斤量 <b>' + (h.kg != null ? h.kg + 'kg' : '—') + '</b>（前走比 ' + esc(dkgTxt) + '）</span>' +
+      '<span>馬体重 <b>' + esc(bwTxt) + '</b></span>' +
+      '<span>騎手 <b>' + esc(h.jockey || '—') + '</b></span>' +
+      '<span>クラス <b>' + esc(h.cls || '—') + '</b>' + (h.prev_cls ? '（前走 ' + esc(h.prev_cls) + '）' : '') + '</span>' +
+    '</div>' +
+    '<div class="cd-line"><b>近走メモ（' + (h.n_runs || recent.length) + '走）</b></div>' +
+    (recent.length ? '<ul class="past-list">' + recent.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '<div class="cd-line">過去走データなし</div>') +
+  '</div>';
+}
+function baneiRowHtml(h) {
+  const top = !!h.top || Number(h.rank) === 1;
+  const open = ipExpanded === Number(h.num);
+  const wakuBetNow = betMode && isWakuType(betType);
+  const selNow = betMode && !wakuBetNow && betSel.indexOf(Number(h.num)) >= 0;
+  const sx = (h.sex || "") + (h.age != null ? h.age : "");
+  const memo = baneiMemoShort(h);
+  return '<div class="ct-item' + (open ? " open" : "") + (selNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
+    '<button class="ct-row" type="button" data-horse-num="' + esc(h.num) + '"' + (betMode ? ' aria-pressed="' + selNow + '"' : ' aria-expanded="' + open + '"') + '>' +
+      '<span class="c-rank' + (top ? " top" : "") + '">' + ((betMode && !wakuBetNow) ? '<span class="c-pick" aria-hidden="true">' + (selNow ? "✓" : "") + '</span>' : esc(h.rank)) + '</span>' +
+      '<span class="c-num">' + esc(h.num) + '</span>' +
+      '<span class="c-name"><span class="nm">' + esc(h.name || "") + '<span class="sx"> ' + esc(sx) + '</span></span>' +
+        (memo ? '<span class="nm-sub">' + esc(memo) + '</span>' : '') + '</span>' +
+      '<span class="c-kg">' + (h.kg != null ? h.kg + 'kg' : '—') + '</span>' +
+      '<span class="c-jk"><span class="jk">' + esc(h.jockey || "—") + '</span>' + (h.jockey_changed ? '<span class="kg">乗替</span>' : '') + '</span>' +
+      '<span class="c-bl3' + (top ? " top" : "") + '">' + fmt1(h.bl3) + '</span>' +
+    '</button>' +
+    (open ? baneiDetailHtml(h) : '') +
+  '</div>';
+}
+function baneiCardHtml(h) {
+  const top = !!h.top || Number(h.rank) === 1;
+  const wakuBetNow = betMode && isWakuType(betType);
+  const betSelNow = betMode && !wakuBetNow && betSel.indexOf(Number(h.num)) >= 0;
+  const recent = h.recent || [];
+  const sx = (h.sex || "") + (h.age != null ? h.age : "");
+  const dkgTxt = h.dkg == null ? "—" : ((h.dkg > 0 ? "+" : "") + h.dkg + "kg");
+  const bwTxt = h.bw_diff == null ? "—" : ((h.bw_diff > 0 ? "+" : "") + h.bw_diff + "kg");
+  const pastList = recent.length ? '<ul class="past-list">' + recent.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>' : '';
+  const tags = [];
+  if (h.no_history) tags.push('<span class="prov-chip">履歴なし</span>');
+  if (h.jockey_changed === true) tags.push('<span class="bdg warn">騎手 乗替（前走 ' + esc(h.prev_jockey || "—") + '）</span>');
+  return '<article class="hc bl3' + (top ? " topidx" : "") + (betSelNow ? " sel" : "") + '" data-num="' + esc(h.num) + '">' +
+    '<div class="hc-top">' +
+      ((betMode && !wakuBetNow) ? '<button class="hc-pick' + (betSelNow ? " on" : "") + '" type="button" data-bet-pick="' + esc(h.num) + '" aria-pressed="' + betSelNow + '" aria-label="' + esc(h.num) + '番を' + (betSelNow ? '選択解除' : '買い目に追加') + '">' + (betSelNow ? "✓" : "") + '</button>' : '') +
+      wakuBadge(h.waku, h.num, true) +
+      '<div class="hc-main">' +
+        '<div class="hc-name">' + esc(h.name || "") + '<span class="rank-chip">' + esc(h.rank) + '位</span>' + (top ? '<span class="prov-chip" style="color:var(--redtop);border-color:var(--redtop)">B-L3トップ</span>' : '') + '</div>' +
+        '<div class="hc-sub"><span>' + esc(sx) + ' <b>' + (h.kg != null ? h.kg + 'kg' : '—') + '</b> ' + esc(h.jockey || "") + '</span><span>クラス <b>' + esc(h.cls || '—') + '</b></span></div>' +
+      '</div>' +
+      '<div class="hc-idx"><small>B-L3指数（β版）</small><div class="v" data-bl3>' + fmt1(h.bl3) + '</div><div class="sub">' + esc(h.rank) + '位 ／ 補正総合 ' + fmt1(h.p0) + '</div></div>' +
+    '</div>' +
+    '<div class="hc-tiles">' +
+      '<div class="tile"><div class="tl">補正総合タイム</div><div class="tv">' + fmt1(h.p0) + '</div><div class="ts">水分・重量・クラス補正済み</div></div>' +
+      '<div class="tile"><div class="tl">前走比重量 ／ 馬体重増減</div><div class="tv">' + esc(dkgTxt) + ' <small class="l3small">' + esc(bwTxt) + '</small></div><div class="ts">斤量差 ／ 当日馬体重増減</div></div>' +
+    '</div>' +
+    (tags.length ? '<div class="hc-badges">' + tags.join("") + '</div>' : '') +
+    '<details><summary>近走メモ（' + recent.length + '走）・詳細</summary>' + pastList +
+      '<div class="hc-detail-line">騎手 ' + esc(h.jockey || '—') + (h.prev_jockey && h.jockey_changed ? '（前走 ' + esc(h.prev_jockey) + '）' : '') + ' ／ クラス ' + esc(h.cls || '—') + (h.prev_cls ? '（前走 ' + esc(h.prev_cls) + '）' : '') + '</div></details>' +
+  '</article>';
+}
+function renderBaneiPanel(brc, race, content) {
+  const horses = (brc.horses || []).slice().sort((a, b) => bl3Sort === "num"
+    ? ((Number(a.num) || 0) - (Number(b.num) || 0))
+    : ((Number(a.rank) || 99) - (Number(b.rank) || 99)));
+  let html = "";
+  if (brc.top3 && brc.top3.length) {
+    html += '<p class="l3-top3"><b>' + esc((BL3 && BL3.badge) || "帯広B-L3（β版）") + ' 上位3頭</b>：' +
+      brc.top3.map(t => circledNum(t.num) + esc(t.name) + ' ' + fmt1(t.bl3)).join(' ／ ') + '</p>';
+  }
+  if (brc.no_idx && brc.no_idx.length) {
+    html += '<p class="l3-top3">履歴なし（新馬等・中立扱い）：' + brc.no_idx.map(esc).join("・") + '</p>';
+  }
+  html += '<div class="bl3-toolbar"><span>' + horses.length + '頭（' + (bl3Sort === "num" ? "馬番順" : "指数順") + '）</span>' +
+    '<div class="seg" role="group" aria-label="並び順">' +
+      '<button type="button" data-bl3-sort="rank" class="' + (bl3Sort === "rank" ? "on" : "") + '">指数順</button>' +
+      '<button type="button" data-bl3-sort="num" class="' + (bl3Sort === "num" ? "on" : "") + '">馬番順</button>' +
+    '</div></div>';
+  if (ipMode === "cards") {
+    html += '<div class="ip-cards">' + horses.map(h => baneiCardHtml(h)).join("") + '</div>';
+  } else {
+    html += '<div class="ct-hint' + (betMode ? ' bet' : '') + '">' +
+        (betMode ? (isWakuType(betType)
+          ? '買い目モード：<b>枠番はビルダーの枠ボタン（1〜8枠）で選択</b>'
+          : '買い目モード：<b>馬番タップで選択</b>（緑＝選択中）／もう一度タップで解除')
+                 : '行タップで詳細 ／ <span class="rt">赤＝B-L3 1位</span>') + '</div>' +
+      '<div class="ct banei' + (betMode ? ' bet-mode' : '') + '" role="table" aria-label="' + esc(currentTrack + race.r + "R の帯広B-L3（β版）") + '">' +
+        '<div class="ct-head" role="row">' +
+          '<span class="c-rank">順位</span><span class="c-num">馬番</span><span class="c-name">馬名</span><span class="c-kg">斤量</span><span class="c-jk">騎手</span><span class="c-bl3">B-L3</span>' +
+        '</div>' +
+        horses.map(h => baneiRowHtml(h)).join("") +
+      '</div>';
+  }
+  const trb = (BL3 && BL3.track) || {};
+  const tn = (BL3 && BL3.model && BL3.model.trained_on) || {};
+  html += '<div class="bl3-note"><b>' + esc((BL3 && BL3.badge) || "帯広B-L3（β版）") + '</b> ／ ' + esc((BL3 && BL3.note) || "※β版（CSVベース・紙上追跡中／後3F不使用）") +
+    ((BL3 && BL3.model) ? '<br>モデル: ' + esc(BL3.model.name || "") + ' ／ 学習: ' + esc(tn.n_hist_runs != null ? tn.n_hist_runs : "—") + '走（' + esc(trb.freshness || "—") + '）' : '') + '</div>';
+  content.innerHTML = html;
 }
 function signNum(v) {
   if (v == null || isNaN(v)) return "—";
@@ -4026,12 +4296,17 @@ function renderInline() {
     titleEl.textContent = "出馬表";
     metaEl.textContent = "";
     badgeEl.hidden = true;
+    const bb = document.getElementById("ipBl3Badge"); if (bb) bb.hidden = true;
     freshEl.innerHTML = ""; noteEl.hidden = true; formEl.hidden = true; formEl.innerHTML = "";
     content.dataset.loadingRace = "";
     content.innerHTML = '<div class="l3-loading">' + (DATA ? "レースを選択してください。" : "読み込み中…") + '</div>';
     syncBetUI();
     return;
   }
+
+  const bl3BadgeEl = document.getElementById("ipBl3Badge");
+  if (bl3BadgeEl) bl3BadgeEl.hidden = true;
+  fbtn.hidden = false;
 
   titleEl.textContent = "出馬表 " + currentTrack + " " + race.r + "R " + (race.name || "");
   const metas = [];
@@ -4042,6 +4317,50 @@ function renderInline() {
   metaEl.textContent = metas.join(" ・ ");
   const tn = trackNextRace(currentTrack, now);
   badgeEl.hidden = !(tn && tn.id === race.id) || raceIsRunning(race, now);
+
+  // ---- 帯広B-L3（β版）: 帯広タブで has_bl3 のレースは専用表示 ----
+  const bl3Wanted = currentTrack === "帯広" && (!!race.has_bl3 || baneiTrackHasBl3(currentTrack));
+  if (bl3Wanted) {
+    const brc = brcOf(currentTrack, race.r);
+    if (bl3BadgeEl) bl3BadgeEl.hidden = false;
+    if (!brc) {
+      if (BL3_FAILED !== (DATA ? DATA.date : "")) {
+        if (content.dataset.loadingRace !== race.id) {
+          content.dataset.loadingRace = race.id;
+          content.innerHTML = '<div class="l3-loading">帯広B-L3（β版）を読み込み中…</div>';
+        }
+        freshEl.innerHTML = ""; noteEl.hidden = true; formEl.hidden = true; formEl.innerHTML = "";
+        ensureBL3().then(() => {
+          if (token !== ipToken) return;
+          content.dataset.loadingRace = "";
+          renderInline();
+        }).catch((e) => {
+          if (token !== ipToken) return;
+          content.dataset.loadingRace = "";
+          console.error("B-L3 load failed:", e);
+          content.innerHTML = '<div class="l3-loading">帯広B-L3（β版）を読み込めませんでした。<br><span style="font-size:11px">' + esc(String(e && e.message ? e.message : e)) + '</span></div>';
+          syncBetUI();
+        });
+        syncBetUI();
+        return;
+      }
+    } else {
+      content.dataset.loadingRace = "";
+      const trb = (BL3 && BL3.track) || {};
+      const fresh = [];
+      if (trb.freshness) fresh.push('<span class="ff-chip">データ鮮度: ' + esc(trb.freshness) + '</span>');
+      if (trb.built) fresh.push('<span>作成: ' + esc(trb.built) + '</span>');
+      if (trb.moisture_note) fresh.push('<span>' + esc(trb.moisture_note) + '</span>');
+      freshEl.innerHTML = fresh.join("");
+      noteEl.hidden = true; noteEl.innerHTML = "";
+      if (ipFormationOpen) ipFormationOpen = false;
+      fbtn.hidden = true; fbtn.setAttribute("aria-expanded", "false");
+      formEl.hidden = true; formEl.innerHTML = "";
+      renderBaneiPanel(brc, race, content);
+      syncBetUI();
+      return;
+    }
+  }
 
   const rc = rcOf(currentTrack, race.r);
   if (!rc) {
@@ -4274,7 +4593,7 @@ function currentRaceObj() {
 function currentHorseNums() {
   const race = currentRaceObj();
   if (!race) return [];
-  const rc = rcOf(currentTrack, selectedR);
+  const rc = rcOf(currentTrack, selectedR) || (currentTrack === "帯広" ? brcOf(currentTrack, selectedR) : null);
   if (rc && rc.horses && rc.horses.length) {
     return rc.horses.map(h => Number(h.num)).filter(n => n > 0).sort((a, b) => a - b);
   }
@@ -4435,7 +4754,7 @@ function syncBetUI() {
 
   bar.hidden = !betMode;
   if (!betMode) return;
-  const rc = rcOf(currentTrack, selectedR);
+  const rc = rcOf(currentTrack, selectedR) || (currentTrack === "帯広" ? brcOf(currentTrack, selectedR) : null);
   const usePad = !(rc && rc.horses && rc.horses.length);
   const builtKey = betBarKey + "|" + nums.join(",") + "|" + (usePad ? "p" : "t");
   if (bar.dataset.builtKey !== builtKey) {
@@ -5116,6 +5435,12 @@ document.getElementById("inlinePanel").addEventListener("click", (e) => {
   if (modeBtn) {
     const m = modeBtn.getAttribute("data-ip-mode");
     if (m !== ipMode) { ipMode = m; ipExpanded = null; renderInline(); }
+    return;
+  }
+  const bsort = e.target.closest("[data-bl3-sort]");
+  if (bsort) {
+    const want = bsort.getAttribute("data-bl3-sort");
+    if (want !== bl3Sort) { bl3Sort = want; ipExpanded = null; renderInline(); }
     return;
   }
   if (e.target.closest("#ipFormationBtn")) {

@@ -47,6 +47,8 @@ DATA_DIR = os.path.join(SITE_DIR, "data")
 TODAY_JSON = os.path.join(DATA_DIR, "today.json")
 UPDATED_AT = os.path.join(DATA_DIR, "updated_at")
 MANUAL_JSON = os.path.join(SCRIPT_DIR, "manual_streams.json")
+BANEI_SCRIPT = os.environ.get("BANEI_BL3_SCRIPT") or os.path.normpath(
+    os.path.join(SITE_DIR, "..", "banei_l3", "generate_banei_bl3.py"))
 
 OFFICIAL_LIVE_URL = "https://www.keiba.go.jp/live/"
 RACE_CSV_URL = (
@@ -743,6 +745,55 @@ def carry_l3_meta(data, prev_same_day):
     return True
 
 
+def carry_bl3_meta(data, prev_same_day):
+    """帯広B-L3（β版）のフラグ（has_bl3 / bl3_races / bl3 / banei_bl3）を同じ日付の前回 today.json から引き継ぐ。"""
+    if not isinstance(prev_same_day, dict):
+        return False
+    carried = False
+    if isinstance(prev_same_day.get("banei_bl3"), dict):
+        data["banei_bl3"] = prev_same_day["banei_bl3"]
+        carried = True
+    prev_tracks = prev_same_day.get("tracks") or {}
+    for t, tr in (data.get("tracks") or {}).items():
+        pt = prev_tracks.get(t) or {}
+        if not pt.get("has_bl3"):
+            continue
+        tr["has_bl3"] = True
+        tr["bl3_beta"] = True
+        tr["bl3_races"] = pt.get("bl3_races") or []
+        if isinstance(pt.get("bl3"), dict):
+            tr["bl3"] = pt["bl3"]
+        prev_races = {r.get("r"): r for r in (pt.get("races") or [])}
+        for r in tr.get("races") or []:
+            pr = prev_races.get(r.get("r"))
+            if pr and pr.get("has_bl3"):
+                r["has_bl3"] = True
+        carried = True
+    return carried
+
+
+def run_banei_bl3(date_str, site_dir, verbose=True):
+    """帯広ば開催日に帯広B-L3（β版）を生成する。失敗しても平地の更新は止めない。"""
+    import subprocess
+    if not os.path.isfile(BANEI_SCRIPT):
+        print(f"! 帯広B-L3生成スクリプトが見つかりません（スキップ）: {BANEI_SCRIPT}", flush=True)
+        return False
+    cmd = [sys.executable, BANEI_SCRIPT, "--date", date_str, "--site-dir", site_dir]
+    if not verbose:
+        cmd.append("--quiet")
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    except Exception as e:  # noqa: BLE001
+        print(f"! 帯広B-L3（β版）生成で例外（平地の更新は継続）: {e}", flush=True)
+        return False
+    if p.stdout:
+        print(p.stdout.rstrip(), flush=True)
+    if p.returncode != 0:
+        print(f"! 帯広B-L3（β版）生成に失敗（平地の更新は継続）: rc={p.returncode} {p.stderr.strip()[:300]}", flush=True)
+        return False
+    return True
+
+
 def build_data(day: date, verbose=True):
     now = datetime.now(JST)
     date_str = day.isoformat()
@@ -839,8 +890,11 @@ def build_data(day: date, verbose=True):
         "tracks": tracks,
     }
     # L3出馬表メタ（あれば）を同じ日付の前回 today.json から引き継ぐ
-    if prev_same_day and carry_l3_meta(data, prev_same_day):
-        log("  前回の today.json から L3出馬表メタ（has_l3）を引き継ぎました", verbose)
+    if prev_same_day:
+        if carry_l3_meta(data, prev_same_day):
+            log("  前回の today.json から L3出馬表メタ（has_l3）を引き継ぎました", verbose)
+        if carry_bl3_meta(data, prev_same_day):
+            log("  前回の today.json から 帯広B-L3（β版）メタを引き継ぎました", verbose)
     return data, all_races
 
 
@@ -848,6 +902,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="地方競馬ライブビューアー 日次データ更新")
     ap.add_argument("--date", help="対象日 YYYY-MM-DD（省略時は今日・JST）")
     ap.add_argument("--out-dir", help="出力先ディレクトリ（省略時は ../data）")
+    ap.add_argument("--no-banei", action="store_true", help="帯広B-L3（β版）の自動生成をしない")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
     verbose = not args.quiet
@@ -869,6 +924,12 @@ def main(argv=None):
         f.write("\n")
     with open(updated_path, "w", encoding="utf-8") as f:
         f.write(data["generated_at"] + "\n")
+
+    # 帯広ば開催日は帯広B-L3（β版）も自動生成（失敗しても平地の更新は止めない）
+    if not args.no_banei and "帯広" in (data.get("track_order") or []):
+        banei_site_dir = SITE_DIR if os.path.abspath(out_dir) == os.path.abspath(DATA_DIR) else os.path.abspath(os.path.join(out_dir, ".."))
+        ok = run_banei_bl3(day.isoformat(), banei_site_dir, verbose=verbose)
+        log(f"[banei_bl3] 生成{'完了' if ok else '失敗（続行）'}", verbose)
 
     # サマリー
     print(f"\n=== {data['date_label']} 地方競馬ライブ データ更新 {data['updated_at']} JST ===", flush=True)
